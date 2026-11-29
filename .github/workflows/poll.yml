@@ -9,10 +9,13 @@ name: Poll bostadsförmedlingarna
 on:
   schedule:
     - cron: "5,35 * * * *"
+    # Keepalive, se jobbet längst ned. Värdet måste stå likadant i if-villkoren.
+    - cron: "17 4 1,15 * *"
   workflow_dispatch:
 
 jobs:
   poll:
+    if: github.event.schedule != '17 4 1,15 * *'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger poll
@@ -61,3 +64,19 @@ jobs:
             fi
           done
           exit $fail
+
+  # GitHub pausar schemalagda jobb i publika repon efter 60 dagar utan commits, och då
+  # stannar pollningen tyst (det hände 28 nov 2026). Att slå på workflowet via API:t
+  # nollställer räkningen, så jobbet gör det självt två gånger i månaden – två gånger
+  # för att GitHubs schemaläggare ibland hoppar över en körning. Det fungerar bara så
+  # länge jobbet är igång: är det redan pausat måste det slås på för hand under Actions.
+  keepalive:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 4 1,15 * *'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Håll schemat vid liv
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/poll.yml/enable"

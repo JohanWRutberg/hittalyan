@@ -497,7 +497,10 @@ tar ungefär 20–25 sekunder.
   (standard `CONTACT_EMAIL`): när en kö misslyckats tre körningar i rad, direkt när
   spärren slår till, och en gång när kön fungerar igen. Vercels dagliga körning larmar
   dessutom om GitHubs schema slutat anropa (tre timmar utan körning) – GitHub pausar
-  schemalagda jobb i publika repon efter 60 dagar utan aktivitet.
+  schemalagda jobb i publika repon efter 60 dagar utan aktivitet. Det hände 28 nov 2026.
+  Jobbet `keepalive` i `poll.yml` slår därför på workflowet via API:t den 1:a och 15:e
+  varje månad, vilket nollställer räkningen. Det hjälper bara så länge jobbet är igång –
+  ett redan pausat jobb måste slås på för hand under Actions.
 - **Cron-endpointens statuskod säger om kedjan fungerar, inte om källan gör det.** Ett
   bokfört fel hos en förmedling ger 200 med `"ok": false` (appen larmar själv); bara ett
   fel i vår egen kedja, som inte ens går att skriva ned, ger 500 och gör GitHub-jobbet

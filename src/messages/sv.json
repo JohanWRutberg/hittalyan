@@ -132,6 +132,7 @@
     }
   },
   "listings": {
+    "loading": "Letar lägenheter…",
     "title": "Lägenheter",
     "publicTitle": "Lediga lägenheter",
     "count": "{count} {count, plural, =1 {annons} other {annonser}}",

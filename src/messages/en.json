@@ -132,6 +132,7 @@
     }
   },
   "listings": {
+    "loading": "Finding apartments…",
     "title": "Apartments",
     "publicTitle": "Available apartments",
     "count": "{count} {count, plural, =1 {listing} other {listings}}",

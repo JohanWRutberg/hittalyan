@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { SlidersHorizontal, X, BellPlus, Search, ChevronUp } from "lucide-react";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { FilterFields, Check } from "@/components/filter-fields";
 import type { Market } from "@/lib/markets";
 import { useRevealResults, useStickyPanel, useSuspendSticky } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
+import { BuildingLoader } from "@/components/building-loader";
 import { ListingsNavLink, useListingsNav } from "@/components/listings-nav";
 
 export function FilterPanel({
@@ -53,15 +54,33 @@ export function FilterPanel({
     const cur = new URLSearchParams(window.location.search);
     if (cur.get("sort")) q.set("sort", cur.get("sort")!);
     navigate(`/lagenheter?${q}`);
-    // Fäll ihop panelen: den har gjort sitt, och det man vill se nu är resultatet.
-    // Utfälld tog den ofta hela skärmen på en telefon, så att träffarna hamnade
-    // under kanten. Valen syns fortfarande i siffran bredvid rubriken.
-    setOpen(false);
-    // Man har ofta scrollat ned genom formuläret till Sök-knappen. När det fälls
-    // ihop hade listans början då legat ovanför skärmen; tillbaka upp, så att de
-    // nya träffarna syns direkt under filtret.
-    revealResults();
+    setAwaitingResults(true);
   }
+
+  // Panelen fälls ihop när de nya träffarna är framme, inte direkt vid klicket:
+  // då hinner Sök-knappen visa att det laddar, och det man ser när formuläret
+  // försvinner är de nya träffarna – inte de gamla, nedtonade. Ihopfälld har
+  // panelen gjort sitt; utfälld tog den ofta hela skärmen på en telefon. Valen
+  // syns fortfarande i siffran bredvid rubriken.
+  //
+  // Räknas fram under renderingen i stället för i en effekt, så att panelen fälls
+  // ihop i samma rendering som träffarna byts – inte en bildruta efter.
+  const [awaitingResults, setAwaitingResults] = useState(false);
+  const [revealTick, setRevealTick] = useState(0);
+  if (awaitingResults && !pending) {
+    setAwaitingResults(false);
+    setOpen(false);
+    setRevealTick((n) => n + 1);
+  }
+  // Man har ofta scrollat ned genom formuläret till Sök-knappen. När det fälls
+  // ihop hade listans början då legat ovanför skärmen; tillbaka upp, så att de
+  // nya träffarna syns direkt under filtret. En gång per sökning, därför räknaren.
+  const revealedTick = useRef(0);
+  useEffect(() => {
+    if (revealTick === revealedTick.current) return;
+    revealedTick.current = revealTick;
+    revealResults();
+  }, [revealTick, revealResults]);
 
   return (
     <div
@@ -121,7 +140,8 @@ export function FilterPanel({
                   <ChevronUp className="size-4" /> {t("hide")}
                 </button>
                 <button type="submit" disabled={pending} className="btn-primary">
-                  <Search className="size-4" /> {pending ? t("submitting") : t("submit")}
+                  {pending ? <BuildingLoader className="size-4" strokeWidth={2.2} /> : <Search className="size-4" />}{" "}
+                  {pending ? t("submitting") : t("submit")}
                 </button>
               </div>
             </div>

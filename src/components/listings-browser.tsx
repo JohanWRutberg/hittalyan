@@ -14,6 +14,8 @@ import { CardLayoutSwitcher } from "@/components/card-layout-switcher";
 import type { Market } from "@/lib/markets";
 import { groupIdentical } from "@/lib/identical";
 import { ListingsNavProvider, useListingsNavState } from "@/components/listings-nav";
+import { PageLoaderCard } from "@/components/building-loader";
+import { createPortal } from "react-dom";
 
 /** Kartans markörer har ett eget tak; korten paginerar så det räcker gott. */
 const MAX_MARKERS = 1500;
@@ -261,6 +263,17 @@ export function ListingsBrowser({
       )}
 
       {pages > 1 && <Pagination page={current} pages={pages} onChange={setPage} />}
+
+      {/* Laddningshuset mitt på skärmen medan en sökning, sortering eller rensning
+          laddas. I en portal: kartans panel och korten har transform, och ett
+          transformerat föräldraelement gör `fixed` relativt sig självt. */}
+      {nav.pending &&
+        createPortal(
+          <div role="status" aria-live="polite">
+            <PageLoaderCard label={t("loading")} />
+          </div>,
+          document.body,
+        )}
     </div>
     </ListingsNavProvider>
   );

@@ -191,6 +191,13 @@ av dynamiska sidor helt, eftersom det inte finns något att förhämta.
   hämtas samma rad två gånger (kön är ju redan läst ur den).
 - Neons gratisnivå sover efter inaktivitet. Första sidbytet efter en paus tar några
   sekunder oavsett vad vi gör – skelettet gör åtminstone att det syns att något händer.
+- **Laddningshuset** (`components/building-loader.tsx`) är logotypens hus som ritas
+  upp och får fönstren tända ett i taget. `PageLoaderCard` visas mitt på skärmen när
+  en sökning, sortering eller rensning laddas på `/lagenheter` (via `nav.pending`) och
+  ovanpå skelettet i `lagenheter/loading.tsx`. Sök-knappen har en liten variant, och
+  filtret fälls ihop först när de nya träffarna är framme, så att den hinner synas.
+  Fönsterljuset har en egen färg, `--glow`. Animationen ligger i `globals.css` (`bl-*`)
+  och står still med tända fönster vid `prefers-reduced-motion`.
 
 ## Behörighet och läge
 

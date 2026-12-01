@@ -41,6 +41,9 @@
   --warn-soft: #fffbeb;
   --warn-line: #fde68a;
 
+  /* Tänt fönster i laddningshuset (building-loader.tsx): varmt, som lampsken. */
+  --glow: #f59e0b;
+
   /* En ton per kö, till mosaikkartan på startsidan. De ligger på en båge genom
      kortets egen färgfamilj – från blågrönt i norr till grönt i söder – och delar
      ljushet och mättnad, så att områdena går att skilja åt utan att någon färg
@@ -84,6 +87,8 @@
   --warn: #fcd34d;
   --warn-soft: #2a1f0d;
   --warn-line: #4a3714;
+
+  --glow: #fbbf24;
 
   /* Samma båge, ljusare: rutorna ligger mot en mörk yta och ska lysa upp den,
      inte försvinna in i den. Ljusheten vänds precis som för accenten. */
@@ -137,6 +142,8 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-warn-line: var(--warn-line);
+
+  --color-glow: var(--glow);
 
   --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
   --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 16px 40px -16px rgb(15 23 42 / 0.2);
@@ -706,4 +713,118 @@ input[type="radio"]:not(:disabled),
   .lm-popup__chance--slim { color: #fcd34d; background: #332504; border-color: #4d3a0c; }
   .lm-popup__chance--low { color: #94a3b8; background: #1c2634; border-color: #2a3543; }
   .lm-popup__applicants { color: #94a3b8; background: #1c2634; border-color: #2a3543; }
+}
+
+/*
+ * Laddningshuset (building-loader.tsx): logotypens hus ritas upp med en linje,
+ * porten och fönstren tänds ett i taget med varmt sken – som när någon kommer hem
+ * och tänder i trappan – och sedan suddas huset ut åt samma håll och börjar om.
+ *
+ * Konturerna har pathLength="1", så att samma streckmönster passar alla delar
+ * oavsett hur långa de är. Lamporna fasförskjuts med --i i stället för att få egna
+ * keyframes; de slocknar därför också en i taget.
+ */
+@keyframes bl-draw {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  34%,
+  84% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1;
+  }
+}
+/* Fönstren syns inte förrän huset är uppritat, lyser svagt en stund, tänds, och
+   slocknar igen innan huset suddas ut. */
+@keyframes bl-light {
+  0%,
+  26% {
+    stroke: currentColor;
+    opacity: 0;
+    filter: none;
+  }
+  34%,
+  40% {
+    stroke: currentColor;
+    opacity: 0.18;
+    filter: none;
+  }
+  48%,
+  74% {
+    stroke: var(--color-glow);
+    opacity: 1;
+    filter: drop-shadow(0 0 1.5px var(--color-glow)) drop-shadow(0 0 4px var(--color-glow));
+  }
+  82% {
+    stroke: currentColor;
+    opacity: 0.18;
+    filter: none;
+  }
+  92%,
+  100% {
+    stroke: currentColor;
+    opacity: 0;
+    filter: none;
+  }
+}
+@keyframes bl-halo {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+  55% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+}
+@keyframes bl-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Mellanrummet är dubbelt så långt som strecket: med lika långa hamnade ett streck
+   med längden noll precis i konturens ände, och de rundade ändarna ritade en prick
+   där innan huset började ritas. "backwards": under fördröjningen står delarna
+   redan i startläget, annars syns de i full styrka en stund innan de börjar. */
+.bl-outline {
+  stroke-dasharray: 1 2;
+  animation: bl-draw 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite backwards;
+}
+.bl-wing {
+  animation-delay: 0.12s;
+}
+.bl-light {
+  animation: bl-light 2.8s ease-in-out infinite backwards;
+  animation-delay: calc(var(--i, 0) * 0.2s);
+}
+.bl-halo {
+  animation: bl-halo 2.8s ease-in-out infinite;
+}
+/* Sidans laddningskort tonar in efter en kort stund, så att det inte blinkar
+   förbi när svaret kommer direkt. */
+.bl-enter {
+  animation: bl-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-outline,
+  .bl-halo {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  /* Utan rörelse: huset står still och fönstren lyser, utan att blinka. */
+  .bl-light {
+    animation: none;
+    stroke: var(--color-glow);
+  }
+  .bl-enter {
+    animation-name: none;
+  }
 }

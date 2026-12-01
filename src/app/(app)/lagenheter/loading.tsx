@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Skeleton } from "@/components/skeleton";
+import { PageLoaderCard } from "@/components/building-loader";
 
 /**
  * Skelett för annonslistan. Formen följer den riktiga sidan – rubrik, kötidskort,
@@ -9,6 +10,7 @@ import { Skeleton } from "@/components/skeleton";
  */
 export default async function Loading() {
   const t = await getTranslations("common");
+  const tl = await getTranslations("listings");
   return (
     <div className="space-y-6" role="status" aria-label={t("loading")}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -19,6 +21,9 @@ export default async function Loading() {
         </div>
         <Skeleton className="h-14 w-56 max-w-full rounded-2xl" />
       </div>
+
+      {/* Samma laddningshus som när en sökning laddas, ovanpå skelettet. */}
+      <PageLoaderCard label={tl("loading")} />
 
       {/* Kartan, i samma höjd som den fällda kartan har */}
       <Skeleton className="h-44 rounded-2xl sm:h-72" />

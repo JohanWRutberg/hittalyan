@@ -88,6 +88,10 @@ export function FilterPanel({
           </Link>
         </div>
       </div>
+      {/* Stabil behållare runt formuläret, så att den fastnaglade panelen ser om
+          det är på väg att fällas ihop (se listings-map.tsx). Formuläret självt
+          behåller sina gamla attribut medan det tonas ut. */}
+      <div data-sticky-collapsible={open ? "open" : "closed"}>
       <AnimatePresence initial={false}>
         {open && (
           <motion.form
@@ -117,6 +121,7 @@ export function FilterPanel({
           </motion.form>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }

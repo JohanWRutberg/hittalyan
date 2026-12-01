@@ -355,8 +355,19 @@ export function ListingsMap({
   // listan i stället för att flytta den. Stilen skrivs direkt på elementet från en
   // ResizeObserver, eftersom höjden ändras bildruta för bildruta under övergången
   // och en React-rendering per bildruta vore onödigt dyrt.
+  //
+  // **Undantag: det som fälls ihop.** Filtret är utfällt från början när det finns
+  // aktiva filter, och då mättes hela formuläret in i den naturliga höjden. När
+  // det fälldes ihop efter en sökning fyllde marginalen upp hela dess plats, och
+  // träffarna hamnade en skärmhöjd längre ned. Delar som kan fällas ihop märks med
+  // `data-sticky-collapsible="open|closed"`. Krymper en del som är stängd, släpps
+  // dess plats och listan följer med upp. Att det måste vara just *stängd* är
+  // viktigt: ett utfällt filter krymper också när panelen fastnar (det får en
+  // maxhöjd), och då ska platsen hållas, annars rycker listan.
   const stickyRef = useRef<HTMLDivElement>(null);
   const natural = useRef({ height: 0, margin: 0 });
+  /** Höjden på varje hopfällbar del när den naturliga höjden mättes. */
+  const collapsibleHeights = useRef(new WeakMap<Element, number>());
   // Layout-effekt: den måste köra innan webbläsaren ritar första bildrutan i nytt
   // läge. Med en vanlig effekt hann den gamla observern mäta en bildruta av
   // övergången och spara den som "naturlig" höjd.
@@ -364,10 +375,20 @@ export function ListingsMap({
     const el = stickyRef.current;
     if (!el || !stuck) return;
     const sync = () => {
+      const parts = el.querySelectorAll<HTMLElement>("[data-sticky-collapsible]");
       if (!pinned) {
         el.style.marginBottom = "";
         natural.current = { height: el.offsetHeight, margin: parseFloat(getComputedStyle(el).marginBottom) || 0 };
+        for (const part of parts) collapsibleHeights.current.set(part, part.offsetHeight);
       } else {
+        for (const part of parts) {
+          const h = part.offsetHeight;
+          const before = collapsibleHeights.current.get(part) ?? 0;
+          if (part.dataset.stickyCollapsible === "closed" && h < before) {
+            natural.current.height -= before - h;
+            collapsibleHeights.current.set(part, h);
+          }
+        }
         el.style.marginBottom = `${natural.current.margin + natural.current.height - el.offsetHeight}px`;
       }
     };
@@ -645,6 +666,7 @@ export function ListingsMap({
         </div>
       </div>
       <div
+        data-sticky-collapsible={collapsed ? "closed" : "open"}
         className={`relative bg-canvas transition-[height] duration-300 ease-out ${
           collapsed ? "h-0 border-t-0" : `border-t border-line ${expanded ? "h-[70vh] min-h-[420px]" : "h-44 sm:h-72"}`
         }`}

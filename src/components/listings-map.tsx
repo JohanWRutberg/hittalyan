@@ -14,7 +14,6 @@ import { marketInfo, type Market } from "@/lib/markets";
 import { useResolvedTheme } from "@/lib/use-theme";
 import { StickyPanelProvider } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
-import { useIsDesktop } from "@/lib/use-media-query";
 import type { Locale } from "@/i18n/config";
 
 export interface MapPoint {
@@ -315,7 +314,6 @@ export function ListingsMap({
   const [collapsed, setCollapsed] = useState(false);
   const [failed, setFailed] = useState(false);
   const stuck = sticky && !expanded;
-  const isDesktop = useIsDesktop();
   // Är kartan just nu fastnaglad (scrollad förbi sin plats i flödet)? Mäts med en
   // sentinel ovanför kortet, så att vi slipper läsa positioner under scroll.
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -336,12 +334,14 @@ export function ListingsMap({
     io.observe(el);
     return () => io.disconnect();
   }, [stuck]);
-  // På mobil krymper kartans rubrikrad när kartan är fastnaglad. Den doldes förut
-  // helt, men då försvann både överblicken och förstora-knappen – och en dold rad
-  // med en fokuserbar knapp i är dessutom otillgänglig (aria-hidden på fokus).
-  const compactHeader = stuckNow && !isDesktop;
   /** Panelen ligger uppe i toppen: raka hörn där delarna möts, kompaktare höjd. */
   const pinned = stuck && stuckNow;
+  // Kartans rubrikrad krymper när panelen fastnat, på samma sätt och till samma
+  // höjd som filterraden under den, så att de två ser ut som en panel. Förut
+  // krympte den bara på mobil, och då på ett eget sätt. Den döljs inte: en dold rad
+  // tar med sig överblicken och förstora-knappen, och en dold rad med en
+  // fokuserbar knapp i är dessutom otillgänglig (aria-hidden på fokus).
+  const compactHeader = pinned;
 
   // Blocket behåller sin plats i sidans flöde medan det sitter fast. När det
   // fastnar blir det lägre – rubrikraden kompaktare, marginalen under filtret
@@ -601,10 +601,10 @@ export function ListingsMap({
       <div
         onClick={toggleCollapsed}
         className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 overflow-hidden transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
-          compactHeader ? "px-3 py-1" : "px-5 py-3"
+          compactHeader ? "px-3 py-1.5" : "px-5 py-3"
         }`}
       >
-        <div className={`flex min-w-0 items-center gap-2 justify-self-start font-semibold ${compactHeader ? "text-xs" : "text-sm"}`}>
+        <div className="flex min-w-0 items-center gap-2 justify-self-start text-sm font-semibold">
           <MapPin className="size-4 shrink-0 text-accent" />
           {t("title")}
           <span className="truncate font-normal text-muted">
@@ -633,7 +633,9 @@ export function ListingsMap({
                 e.stopPropagation();
                 setExpanded(!expanded);
               }}
-              className={`btn-ghost hidden text-xs sm:inline-flex ${compactHeader ? "px-2 py-0.5" : "px-2.5 py-1.5"}`}
+              // Samma mått som "Bevaka detta filter" i filterraden – genomskinlig kant
+              // i stället för ingen, så att raderna blir exakt lika höga.
+              className="btn-ghost hidden border border-transparent px-3 py-1.5 text-xs sm:inline-flex"
               title={expanded ? t("smaller") : t("larger")}
             >
               {expanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}

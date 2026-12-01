@@ -341,8 +341,9 @@ helhetsbilden mitt i att man tittar på ett kvarter.
 - **Kartan är sticky** och ligger alltid på `top: 0`. Den skjuts ned med en `transform`
   lika stor som `--nav-h`. Animera aldrig `top` här: det ger layoutarbete varje bildruta
   och märkbar lagg på iPhone. Ingen `backdrop-blur` på mobil av samma skäl.
-- När kartan fastnat **krymper** dess rubrikrad på mobil, den döljs inte. Förut vek den
-  ihop sig helt, men då försvann både överblicken och förstora-knappen – och en dold rad
+- När kartan fastnat **krymper** dess rubrikrad, på alla skärmar och till exakt samma
+  höjd som filterraden under den, så att de ser ut som en panel. Den döljs inte. Förut
+  vek den ihop sig helt, men då försvann både överblicken och förstora-knappen – och en dold rad
   med en fokuserbar knapp i utlöser dessutom en `aria-hidden`-varning.
 - **Sorteringsraden skickas in i kartan som `footer`** och renderas inuti dess
   fastnaglade behållare. Den ska inte vara ett eget sticky-element: då fastnar den på

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Heart, MapPin } from "lucide-react";
 import type { Listing } from "@/generated/prisma/client";
@@ -38,6 +38,7 @@ export function ListingsBrowser({
   canFavorite,
   filterPanel,
   sortBar,
+  restoredSearch,
 }: {
   listings: Listing[];
   market: Market;
@@ -50,12 +51,25 @@ export function ListingsBrowser({
   /** Sorteringsraden renderas på servern och skickas in som färdigt innehåll. */
   filterPanel: React.ReactNode;
   sortBar: React.ReactNode;
+  /**
+   * Sökningen servern hämtade ur cookien, när adressen saknade en egen (se
+   * `saved-search.ts`). Skrivs in i adressen, så att den går att dela och ladda om.
+   */
+  restoredSearch?: string;
 }) {
   const t = useTranslations("listings");
   const { favorites } = useHoveredListing();
   // Sortering och filter navigerar via listan, så att den kan tonas ned medan
   // servern räknar fram den nya (se listings-nav.tsx).
-  const nav = useListingsNavState();
+  const nav = useListingsNavState(market);
+
+  // Ingen ny navigering, bara adressen: listan är redan hämtad med den här
+  // sökningen. Next fångar replaceState, så useSearchParams följer med.
+  useEffect(() => {
+    if (restoredSearch && !window.location.search) {
+      window.history.replaceState(null, "", `/lagenheter?${restoredSearch}`);
+    }
+  }, [restoredSearch]);
   const [bounds, setBounds] = useState<MapBounds | null>(null);
   const [page, setPage] = useState(1);
   // Går att stänga av, för den som hellre bläddrar hela träfflistan.
@@ -139,15 +153,15 @@ export function ListingsBrowser({
   return (
     <ListingsNavProvider value={nav}>
     <div className="space-y-6">
-      {/* Sorteringen skickas in i kartans egen fastnaglade behållare. Som eget
-          sticky-element fastnade den på top 0, alltså bakom kartan, och hoppade
-          först ned när dess sentinel nådde toppen. */}
+      {/* Kartan överst, sedan filtret och sorteringen – alla i kartans egen
+          fastnaglade behållare. Som egna sticky-element fastnade de på top 0,
+          alltså bakom kartan, och hoppade först ned när deras sentinel nådde toppen. */}
       <ListingsMap
         points={points}
         market={market}
         userYears={userYears}
         sticky
-        header={filterPanel}
+        belowMap={filterPanel}
         footer={sortBar}
         onBoundsChange={onBoundsChange}
       />

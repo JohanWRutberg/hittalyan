@@ -350,7 +350,7 @@ helhetsbilden mitt i att man tittar på ett kvarter.
   Med en gemensam behållare följs de åt utan att någon höjd behöver mätas.
 - **Kartan går att vika in manuellt** till bara sin rubrikrad (`collapsed`), skilt från
   `expanded` som styr höjden i utfällt läge. Rubrikraden syns alltid vid scroll.
-- Filterpanelen är kvar i flödet och är inte fastnaglad.
+- Filterpanelen ligger i kartans fastnaglade behållare, mellan kartan och sorteringen.
 - Fastnaglingen mäts med en sentinel via `IntersectionObserver`, inte genom att läsa
   positioner under scroll.
 - **Pekskärm har inget hover.** Första trycket på ett kort markerar huset på kartan,
@@ -423,6 +423,20 @@ sidans tyngsta post – börja där om annonslistan känns seg, inte i antalet f
 - Antal per sida (10/25/50/75/100) är en ren webbläsarinställning i localStorage,
   se `page-size.ts`.
 
+**Ordningen är karta, filter, sortering**, alla i kartans fastnaglade behållare
+(`belowMap` och `footer` i `ListingsMap`).
+
+**Sökningen finns kvar mellan sidbyten** (`src/lib/saved-search.ts`). Filter och
+sortering bor i adressen, men menyns "Lägenheter" pekar på `/lagenheter` utan
+parametrar. Varje sökning sparas därför i en cookie per kö, skriven i webbläsaren
+precis innan navigeringen (`useListingsNavState(market)`), och servern använder den
+när adressen saknar både filter och sortering. Det måste vara en cookie: med
+localStorage hade listan först hämtats ofiltrerad och sedan en gång till. Att
+cookien skrivs *före* anropet är det som gör att "Rensa" fungerar – den går till
+`/lagenheter` och skriver samtidigt en tom sökning. En bevaknings träffar
+(`?bevakning=`) sparas inte. Den återställda sökningen skrivs in i adressen med
+`history.replaceState`, utan ny hämtning.
+
 **Utloggat läge har kvar serverpaginering** och sitt eget tak, eftersom det ändå saknar
 filter och sortering.
 
@@ -441,8 +455,9 @@ hover-markeringen fungerar.
 
 ## Cookies och statistik
 
-Tre cookies sätts utan att fråga, för att tjänsten ska fungera: sessionscookien,
-språkvalet och vald förmedling. De kräver inget samtycke.
+Fyra slags cookies sätts utan att fråga, för att tjänsten ska fungera: sessionscookien,
+språkvalet, vald förmedling och den senaste sökningen per kö (`hl_search_<kö>`). De
+kräver inget samtycke.
 
 Google Analytics gör det. Den laddas därför **inte alls** förrän användaren aktivt sagt
 ja, och samtyckesbannern visas bara när `NEXT_PUBLIC_GA_ID` är satt – finns ingen mätning

@@ -31,7 +31,8 @@ export function FilterPanel({
   const t = useTranslations("filters");
   const { navigate, pending } = useListingsNav();
   // Uppe i toppen är filtret en del av den fastnaglade panelen: kompaktare, raka
-  // hörn nedåt där kartan tar vid, och en utfälld panel som inte får svälja skärmen.
+  // hörn där kartan och sorteringen tar vid, och en utfälld panel som inte får
+  // svälja skärmen.
   const pinned = useStickyPanel();
   const isDesktop = useIsDesktop();
   // Öppen som standard bara på desktop när filter är aktiva; på mobil skulle
@@ -57,7 +58,9 @@ export function FilterPanel({
   return (
     <div
       className="card overflow-hidden transition-[border-radius] duration-200 ease-out motion-reduce:transition-none"
-      style={pinned ? { borderRadius: 0 } : undefined}
+      // Fastnaglat sitter filtret direkt under kartan: raka hörn, och ingen egen
+      // överkant, eftersom kartans underkant redan drar linjen.
+      style={pinned ? { borderRadius: 0, borderTopWidth: 0 } : undefined}
     >
       {/* Tre spalter, så pilen hamnar mitt i fältet oavsett hur breda sidorna är.
           Hela raden fäller in och ut – en generös tryckyta på mobil. Pilen inuti är

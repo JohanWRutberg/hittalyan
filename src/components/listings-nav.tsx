@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState, useTransition } from "react";
+import type { Market } from "@/lib/markets";
+import { saveSearchFromHref } from "@/lib/saved-search";
 
 /**
  * Navigering inom annonslistan: sortering, filter och "rensa".
@@ -33,7 +35,12 @@ const ListingsNavContext = createContext<ListingsNav | null>(null);
 export const ListingsNavProvider = ListingsNavContext.Provider;
 
 /** Tillståndet ägs av listan, som ger det vidare till sorteringen och filtret. */
-export function useListingsNavState(): ListingsNav {
+/**
+ * Med `market` sparas varje sökning (se `saved-search.ts`) innan navigeringen, så
+ * att servern ser den redan i samma anrop och den finns kvar när man kommer
+ * tillbaka från en annan sida.
+ */
+export function useListingsNavState(market?: Market): ListingsNav {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -41,6 +48,7 @@ export function useListingsNavState(): ListingsNav {
     pending,
     pendingHref: pending ? pendingHref : null,
     navigate: (href) => {
+      if (market) saveSearchFromHref(market, href);
       setPendingHref(href);
       start(() => router.push(href, { scroll: false }));
     },

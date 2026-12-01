@@ -23,6 +23,8 @@ import { SortBar } from "@/components/sort-bar";
 import { PushGuide } from "@/components/push-guide";
 import { parseSorts, sortsToOrderBy } from "@/lib/sort";
 import { groupIdentical } from "@/lib/identical";
+import { cookies } from "next/headers";
+import { hasSearch, parseSavedSearch, savedSearchCookie, searchQueryOf } from "@/lib/saved-search";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta.pages");
@@ -36,12 +38,21 @@ const MAX_LISTINGS = 2000;
 const PAGE_SIZE = 60;
 
 export default async function ListingsPage({ searchParams }: PageProps<"/lagenheter">) {
-  const sp = (await searchParams) as SearchParams;
+  const urlSp = (await searchParams) as SearchParams;
   const t = await getTranslations("listings");
   const locale = (await getLocale()) as Locale;
   const session = await getSession();
   const current = await getCurrentMarket();
-  if (!session) return <PublicListings sp={sp} market={current} />;
+  if (!session) return <PublicListings sp={urlSp} market={current} />;
+
+  // Saknar adressen både filter och sortering används den senast sparade sökningen
+  // i den här kön (se saved-search.ts). Menylänken går till /lagenheter utan
+  // parametrar, och filtret ska finnas kvar när man kommer tillbaka.
+  const saved =
+    hasSearch(urlSp) || typeof urlSp.bevakning === "string"
+      ? null
+      : parseSavedSearch((await cookies()).get(savedSearchCookie(current))?.value);
+  const sp: SearchParams = saved ? { ...urlSp, ...saved } : urlSp;
 
   let filters = parseFilters(sp);
   // En bevakning kan gälla en annan förmedling än den man står i just nu; dess
@@ -155,6 +166,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
             <FilterPanel areas={areas} filters={filters} activeCount={activeCount} counts={areaCounts} market={market} />
           }
           sortBar={<SortBar sorts={sorts} sp={sp} market={market} />}
+          restoredSearch={saved ? searchQueryOf(saved) : undefined}
         />
       </HoveredListingProvider>
 

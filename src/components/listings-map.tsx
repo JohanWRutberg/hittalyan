@@ -262,7 +262,7 @@ export function ListingsMap({
   market,
   userYears = null,
   sticky = false,
-  header,
+  belowMap,
   footer,
   onBoundsChange,
 }: {
@@ -271,9 +271,9 @@ export function ListingsMap({
   market: Market;
   userYears?: number | null;
   sticky?: boolean;
-  /** Renderas inuti samma fastnaglade behållare, direkt över kartan. */
-  header?: React.ReactNode;
-  /** Renderas inuti samma fastnaglade behållare, direkt under kartan. */
+  /** Renderas inuti samma fastnaglade behållare, direkt under kartan (filtret). */
+  belowMap?: React.ReactNode;
+  /** Renderas inuti samma fastnaglade behållare, sist (sorteringen). */
   footer?: React.ReactNode;
   /** Anropas när kartan flyttats eller zoomats, så listan kan följa utsnittet. */
   onBoundsChange?: (bounds: MapBounds) => void;
@@ -588,14 +588,6 @@ export function ListingsMap({
       style={stuck && stuckNow ? { transform: "translateY(var(--nav-h, 0px))" } : undefined}
     >
       <StickyPanelProvider value={pinned}>
-      {header && (
-        // Eget avstånd i normalläge; fastnaglat ska filtret och kartan sitta ihop.
-        // Marginalen tonas med samma längd som paddingarna, annars snäpper glappet
-        // igen direkt medan resten fortfarande glider.
-        <div className={`transition-[margin] duration-200 ease-out motion-reduce:transition-none ${pinned ? "mb-0" : "mb-6"}`}>
-          {header}
-        </div>
-      )}
       {/* Raka hörn i topp: annars syns listan som scrollar bakom genom rundningarna.
           Inline-stil, eftersom den måste vinna över `rounded-2xl` i .card oavsett
           hur Tailwind sorterar klasserna. */}
@@ -666,6 +658,15 @@ export function ListingsMap({
         )}
       </div>
       </div>
+      {belowMap && (
+        // Kartan ligger överst och filtret direkt under. Eget avstånd i normalläge;
+        // fastnaglat ska kartan och filtret sitta ihop. Marginalen tonas med samma
+        // längd som paddingarna, annars snäpper glappet igen direkt medan resten
+        // fortfarande glider.
+        <div className={`transition-[margin] duration-200 ease-out motion-reduce:transition-none ${pinned ? "mt-0" : "mt-6"}`}>
+          {belowMap}
+        </div>
+      )}
       {footer && (
         <div
           // Fastnaglat blir kartan och sorteringen en panel: rak överkant mot

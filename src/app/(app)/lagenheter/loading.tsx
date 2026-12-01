@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/skeleton";
 
 /**
  * Skelett för annonslistan. Formen följer den riktiga sidan – rubrik, kötidskort,
- * filterrad, karta och kortrutnät – så att innehållet inte hoppar när det landar.
+ * karta, filterrad och kortrutnät – så att innehållet inte hoppar när det landar.
  * Det är den tyngsta sidan vi har (en rikstäckande kö skickar tusentals annonser
  * till webbläsaren), och därmed den som tjänar mest på att svara direkt.
  */
@@ -20,11 +20,11 @@ export default async function Loading() {
         <Skeleton className="h-14 w-56 max-w-full rounded-2xl" />
       </div>
 
-      {/* Filterraden */}
-      <Skeleton className="h-14 rounded-2xl" />
-
       {/* Kartan, i samma höjd som den fällda kartan har */}
       <Skeleton className="h-44 rounded-2xl sm:h-72" />
+
+      {/* Filterraden, under kartan */}
+      <Skeleton className="h-14 rounded-2xl" />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (

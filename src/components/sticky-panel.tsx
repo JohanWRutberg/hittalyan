@@ -16,11 +16,25 @@ export const useStickyPanel = () => useContext(StickyPanelContext);
 
 /**
  * Scrollar tillbaka till panelens plats i flödet, så att träffarna hamnar direkt
- * under den. Används efter en sökning från den fastnaglade panelen: annars kan
- * listans början redan ha scrollat förbi bakom panelen, och det man ser efter
- * sökningen är mitten av träfflistan – eller ingenting.
+ * under den. Används efter en sökning: man har ofta scrollat ned genom formuläret
+ * till Sök-knappen, och när det fälls ihop hade listans början annars legat ovanför
+ * skärmen – det man såg efter sökningen var mitten av träfflistan.
  */
 const RevealResultsContext = createContext<() => void>(() => {});
 
 export const RevealResultsProvider = RevealResultsContext.Provider;
 export const useRevealResults = () => useContext(RevealResultsContext);
+
+/**
+ * Stänger av fastnaglingen så länge filtret är utfällt.
+ *
+ * Formuläret är ofta högre än skärmen. Fastnaglat fick det därför en maxhöjd med
+ * egen scrollbar, och när panelen fastnade mitt i scrollen krympte formuläret
+ * med ett ryck. Hela formuläret kan inte heller ligga i en fastnaglad panel: den
+ * nedre delen, med Sök-knappen, hade hamnat utanför skärmen utan att gå att nå.
+ * Utfällt scrollar man därför igenom filtret som en vanlig sida.
+ */
+const SuspendStickyContext = createContext<(suspended: boolean) => void>(() => {});
+
+export const SuspendStickyProvider = SuspendStickyContext.Provider;
+export const useSuspendSticky = () => useContext(SuspendStickyContext);

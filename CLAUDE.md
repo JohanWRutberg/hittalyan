@@ -352,18 +352,24 @@ helhetsbilden mitt i att man tittar på ett kvarter.
 - **Kartan går att vika in manuellt** till bara sin rubrikrad (`collapsed`), skilt från
   `expanded` som styr höjden i utfällt läge. Rubrikraden syns alltid vid scroll.
 - Filterpanelen ligger i kartans fastnaglade behållare, mellan kartan och sorteringen.
+- **Med filtret utfällt fastnar panelen inte** (`useSuspendSticky()`). Formuläret är
+  högre än skärmen; fastnaglat fick det en maxhöjd med egen scrollbar och krympte
+  med ett ryck när panelen fastnade, och helt utfällt i en fastnaglad panel hade
+  Sök-knappen hamnat utanför skärmen. Fälls filtret ut medan panelen sitter fast
+  scrollar sidan upp till panelens plats. Filtret är **ihopfällt från början**, även
+  med aktiva filter – sökningen sparas mellan besöken, så filter är nästan alltid aktiva.
 - Den fastnaglade behållaren **håller sin plats i flödet** med en uträknad marginal,
-  så att listan inte rycker när den fastnar. Det som kan fällas ihop (filterformuläret,
-  kartan) märks med `data-sticky-collapsible` och släpper sin plats när det krymper –
-  annars blev det ett tomrum stort som filterformuläret mellan panelen och träffarna,
-  både när ett utfällt filter fastnade (det får då en maxhöjd) och efter en sökning.
+  så att listan inte rycker när den fastnar. Det som kan fällas ihop (kartan,
+  filterformuläret) märks med `data-sticky-collapsible` och släpper sin plats när
+  det krymper, annars blir det ett tomrum mellan panelen och träffarna.
 - **Scroll anchoring är avstängt** (`overflow-anchor: none` på `<html>`) medan panelen
   kan fastna. Annars scrollar Chrome sidan uppåt lika mycket som panelen släpper,
   för att hålla listan still – och tomrummet blir kvar. Ta inte bort det utan att
   testa i Chrome.
-- **En sökning från den fastnaglade panelen scrollar tillbaka till panelens plats**
-  (`useRevealResults()`), så att de nya träffarna syns direkt under filtret i
-  stället för att ha scrollat förbi bakom panelen.
+- **En sökning scrollar tillbaka till panelens plats** om den scrollat förbi
+  (`useRevealResults()`), så att de nya träffarna syns direkt under filtret. Man har
+  ofta scrollat ned till Sök-knappen, och när formuläret fälls ihop hade listans
+  början annars legat ovanför skärmen.
 - Fastnaglingen mäts med en sentinel via `IntersectionObserver`, inte genom att läsa
   positioner under scroll.
 - **Pekskärm har inget hover.** Första trycket på ett kort markerar huset på kartan,

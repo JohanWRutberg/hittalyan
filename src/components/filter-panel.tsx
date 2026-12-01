@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { SlidersHorizontal, X, BellPlus, Search, ChevronUp } from "lucide-react";
 import Link from "next/link";
@@ -9,9 +9,8 @@ import type { AreaMap, Filters } from "@/lib/filters";
 import type { AreaCounts } from "@/lib/areas";
 import { filtersToQuery, parseFilters } from "@/lib/filters";
 import { FilterFields, Check } from "@/components/filter-fields";
-import { useIsDesktop } from "@/lib/use-media-query";
 import type { Market } from "@/lib/markets";
-import { useRevealResults, useStickyPanel } from "@/components/sticky-panel";
+import { useRevealResults, useStickyPanel, useSuspendSticky } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import { ListingsNavLink, useListingsNav } from "@/components/listings-nav";
 
@@ -30,17 +29,21 @@ export function FilterPanel({
 }) {
   const t = useTranslations("filters");
   const { navigate, pending } = useListingsNav();
-  // Uppe i toppen är filtret en del av den fastnaglade panelen: kompaktare, raka
-  // hörn där kartan och sorteringen tar vid, och en utfälld panel som inte får
-  // svälja skärmen.
+  // Uppe i toppen är filtret en del av den fastnaglade panelen: kompaktare, och
+  // raka hörn där kartan och sorteringen tar vid.
   const pinned = useStickyPanel();
   const revealResults = useRevealResults();
-  const isDesktop = useIsDesktop();
-  // Öppen som standard bara på desktop när filter är aktiva; på mobil skulle
-  // panelen annars trycka ner kartan och resultaten en hel skärm.
-  const [openOverride, setOpenOverride] = useState<boolean | null>(null);
-  const open = openOverride ?? (activeCount > 0 && isDesktop);
-  const setOpen = setOpenOverride;
+  const suspendSticky = useSuspendSticky();
+  // Ihopfällt från början, även med aktiva filter. Förut var det utfällt på
+  // desktop när filter var aktiva, men sedan sökningen sparas mellan besöken är
+  // filter nästan alltid aktiva – och ett utfällt formulär trycker ned både kartan
+  // och träffarna mer än en skärmhöjd. Valen syns i siffran bredvid rubriken.
+  const [open, setOpen] = useState(false);
+  // Utfällt fastnar panelen inte, så att hela formuläret går att scrolla igenom.
+  useEffect(() => {
+    suspendSticky(open);
+    return () => suspendSticky(false);
+  }, [open, suspendSticky]);
   const query = filtersToQuery(filters);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -54,8 +57,9 @@ export function FilterPanel({
     // Utfälld tog den ofta hela skärmen på en telefon, så att träffarna hamnade
     // under kanten. Valen syns fortfarande i siffran bredvid rubriken.
     setOpen(false);
-    // Sökte man från den fastnaglade panelen kan listans början ha scrollat förbi
-    // bakom den. Tillbaka upp, så att de nya träffarna syns direkt under filtret.
+    // Man har ofta scrollat ned genom formuläret till Sök-knappen. När det fälls
+    // ihop hade listans början då legat ovanför skärmen; tillbaka upp, så att de
+    // nya träffarna syns direkt under filtret.
     revealResults();
   }
 
@@ -106,8 +110,8 @@ export function FilterPanel({
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden border-t border-line"
           >
-            {/* Fastnaglad och utfälld får panelen aldrig svälja skärmen. */}
-            <div className={`space-y-5 p-5 ${pinned ? "max-h-[50vh] overflow-y-auto" : ""}`}>
+            {/* Hela formuläret, utan egen scrollbar: utfällt fastnar panelen inte. */}
+            <div className="space-y-5 p-5">
               <FilterFields areas={areas} initial={filters} counts={counts} market={market} />
               <Check name="nya" label={t("onlyNew")} checked={filters.nya} />
               {/* "Dölj" även längst ned: panelen kan vara lång, och den enda knappen

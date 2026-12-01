@@ -12,7 +12,7 @@ import { formatYearsShort } from "@/lib/format";
 import { useHoveredListing } from "@/components/hovered-listing";
 import { marketInfo, type Market } from "@/lib/markets";
 import { useResolvedTheme } from "@/lib/use-theme";
-import { RevealResultsProvider, StickyPanelProvider } from "@/components/sticky-panel";
+import { RevealResultsProvider, StickyPanelProvider, SuspendStickyProvider } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import type { Locale } from "@/i18n/config";
 
@@ -313,7 +313,10 @@ export function ListingsMap({
   // på den utfällda kartan.
   const [collapsed, setCollapsed] = useState(false);
   const [failed, setFailed] = useState(false);
-  const stuck = sticky && !expanded;
+  // Medan filtret är utfällt fastnar panelen inte alls (se SuspendStickyContext):
+  // formuläret är högre än skärmen och ska gå att scrolla igenom som vanligt.
+  const [suspended, setSuspended] = useState(false);
+  const stuck = sticky && !expanded && !suspended;
   // Är kartan just nu fastnaglad (scrollad förbi sin plats i flödet)? Mäts med en
   // sentinel ovanför kortet, så att vi slipper läsa positioner under scroll.
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -332,7 +335,13 @@ export function ListingsMap({
       { threshold: [0, 1] },
     );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      // Sentinelen försvinner när panelen inte kan fastna. Utan nollställningen
+      // låg ett gammalt "fastnaglad" kvar, och nästa gång panelen kunde fastna
+      // ritades den en bildruta i fel läge.
+      setStuckNow(false);
+    };
   }, [stuck]);
   /** Panelen ligger uppe i toppen: raka hörn där delarna möts, kompaktare höjd. */
   const pinned = stuck && stuckNow;
@@ -400,7 +409,7 @@ export function ListingsMap({
       el.style.marginBottom = "";
     };
   }, [stuck, pinned]);
-  // **Scroll anchoring stängs av** medan panelen kan fastna. Chrome och Firefox
+  // **Scroll anchoring stängs av** på sidan. Chrome och Firefox
   // håller annars det synliga innehållet still när något ovanför ändrar höjd, genom
   // att flytta scrollpositionen: när panelen släppte filtrets plats scrollade
   // webbläsaren upp lika mycket, och listan stod kvar under samma tomrum (uppmätt i
@@ -408,29 +417,36 @@ export function ListingsMap({
   // anchoring är till för, och de två motverkade varandra. Det måste sättas på
   // `<html>`: på listan ensam valdes sidfoten som ankare när träffarna var få.
   useEffect(() => {
-    if (!stuck) return;
+    if (!sticky) return;
     const root = document.documentElement;
     const before = root.style.overflowAnchor;
     root.style.overflowAnchor = "none";
     return () => {
       root.style.overflowAnchor = before;
     };
-  }, [stuck]);
+  }, [sticky]);
 
   // Tillbaka till panelens plats i flödet: kartan, filtret och sorteringen i sin
-  // vanliga form, och träffarna direkt under. Sentinelen ligger ovanför panelen och
-  // flyttar sig inte när panelen ändrar höjd, så målet står still under scrollen.
+  // vanliga form, med träffarna direkt under. Görs bara om panelens början har
+  // scrollat förbi; syns den redan står sidan still. Fastnaglad räknas platsen från
+  // sentinelen, eftersom panelen själv då ligger i toppen och inte där den hör hemma.
   // Menyn kommer tillbaka när man scrollar uppåt, därför räknas dess höjd in.
-  const revealResults = useCallback(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !pinned) return;
+  const scrollToPanel = useCallback(() => {
+    const anchor = pinned ? sentinelRef.current : stickyRef.current;
+    if (!anchor) return;
     const nav = document.querySelector("header")?.offsetHeight ?? 0;
-    // Sentinelen ligger precis där panelen börjar. Lite luft ovanför, och helt i
-    // bild, så att observern släpper fastnaglingen.
-    const top = sentinel.getBoundingClientRect().top + window.scrollY - nav - 12;
+    const rectTop = anchor.getBoundingClientRect().top;
+    if (!pinned && rectTop >= nav) return;
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+    window.scrollTo({ top: Math.max(0, rectTop + window.scrollY - nav - 12), behavior: smooth ? "smooth" : "auto" });
   }, [pinned]);
+  // Fälls filtret ut medan panelen sitter fast släpper panelen, och hamnar på sin
+  // plats i flödet – oftast långt ovanför skärmen. Sidan följer med upp, så att
+  // formuläret syns. Layout-effekt: körs när panelen redan ligger i flödet, så att
+  // positionen som läses är den rätta.
+  useLayoutEffect(() => {
+    if (suspended) scrollToPanel();
+  }, [suspended, scrollToPanel]);
   const toggleCollapsed = () => {
     setCollapsed((v) => !v);
     if (!collapsed) setExpanded(false);
@@ -640,7 +656,8 @@ export function ListingsMap({
       style={stuck && stuckNow ? { transform: "translateY(var(--nav-h, 0px))" } : undefined}
     >
       <StickyPanelProvider value={pinned}>
-      <RevealResultsProvider value={revealResults}>
+      <RevealResultsProvider value={scrollToPanel}>
+      <SuspendStickyProvider value={setSuspended}>
       {/* Raka hörn i topp: annars syns listan som scrollar bakom genom rundningarna.
           Inline-stil, eftersom den måste vinna över `rounded-2xl` i .card oavsett
           hur Tailwind sorterar klasserna. */}
@@ -736,6 +753,7 @@ export function ListingsMap({
           {footer}
         </div>
       )}
+      </SuspendStickyProvider>
       </RevealResultsProvider>
       </StickyPanelProvider>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import type * as MapLibre from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -12,7 +12,7 @@ import { formatYearsShort } from "@/lib/format";
 import { useHoveredListing } from "@/components/hovered-listing";
 import { marketInfo, type Market } from "@/lib/markets";
 import { useResolvedTheme } from "@/lib/use-theme";
-import { StickyPanelProvider } from "@/components/sticky-panel";
+import { RevealResultsProvider, StickyPanelProvider } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import type { Locale } from "@/i18n/config";
 
@@ -358,12 +358,12 @@ export function ListingsMap({
   //
   // **Undantag: det som fälls ihop.** Filtret är utfällt från början när det finns
   // aktiva filter, och då mättes hela formuläret in i den naturliga höjden. När
-  // det fälldes ihop efter en sökning fyllde marginalen upp hela dess plats, och
-  // träffarna hamnade en skärmhöjd längre ned. Delar som kan fällas ihop märks med
-  // `data-sticky-collapsible="open|closed"`. Krymper en del som är stängd, släpps
-  // dess plats och listan följer med upp. Att det måste vara just *stängd* är
-  // viktigt: ett utfällt filter krymper också när panelen fastnar (det får en
-  // maxhöjd), och då ska platsen hållas, annars rycker listan.
+  // det sedan krympte – till sin maxhöjd när panelen fastnade, eller till noll när
+  // det fälldes ihop efter en sökning – fyllde marginalen upp hela dess plats, och
+  // träffarna hamnade en skärmhöjd längre ned under ett tomrum. Delar som kan
+  // fällas ihop märks därför med `data-sticky-collapsible`, och krymper en sådan
+  // del medan panelen sitter fast släpps dess plats: listan följer med upp. Växer
+  // den igen hålls platsen inte, utan panelen lägger sig över listan som förut.
   const stickyRef = useRef<HTMLDivElement>(null);
   const natural = useRef({ height: 0, margin: 0 });
   /** Höjden på varje hopfällbar del när den naturliga höjden mättes. */
@@ -384,7 +384,7 @@ export function ListingsMap({
         for (const part of parts) {
           const h = part.offsetHeight;
           const before = collapsibleHeights.current.get(part) ?? 0;
-          if (part.dataset.stickyCollapsible === "closed" && h < before) {
+          if (h < before) {
             natural.current.height -= before - h;
             collapsibleHeights.current.set(part, h);
           }
@@ -400,6 +400,37 @@ export function ListingsMap({
       el.style.marginBottom = "";
     };
   }, [stuck, pinned]);
+  // **Scroll anchoring stängs av** medan panelen kan fastna. Chrome och Firefox
+  // håller annars det synliga innehållet still när något ovanför ändrar höjd, genom
+  // att flytta scrollpositionen: när panelen släppte filtrets plats scrollade
+  // webbläsaren upp lika mycket, och listan stod kvar under samma tomrum (uppmätt i
+  // Chromium: scrollY 700 → 100, listan orörd). Marginalen ovan sköter redan det
+  // anchoring är till för, och de två motverkade varandra. Det måste sättas på
+  // `<html>`: på listan ensam valdes sidfoten som ankare när träffarna var få.
+  useEffect(() => {
+    if (!stuck) return;
+    const root = document.documentElement;
+    const before = root.style.overflowAnchor;
+    root.style.overflowAnchor = "none";
+    return () => {
+      root.style.overflowAnchor = before;
+    };
+  }, [stuck]);
+
+  // Tillbaka till panelens plats i flödet: kartan, filtret och sorteringen i sin
+  // vanliga form, och träffarna direkt under. Sentinelen ligger ovanför panelen och
+  // flyttar sig inte när panelen ändrar höjd, så målet står still under scrollen.
+  // Menyn kommer tillbaka när man scrollar uppåt, därför räknas dess höjd in.
+  const revealResults = useCallback(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !pinned) return;
+    const nav = document.querySelector("header")?.offsetHeight ?? 0;
+    // Sentinelen ligger precis där panelen börjar. Lite luft ovanför, och helt i
+    // bild, så att observern släpper fastnaglingen.
+    const top = sentinel.getBoundingClientRect().top + window.scrollY - nav - 12;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+  }, [pinned]);
   const toggleCollapsed = () => {
     setCollapsed((v) => !v);
     if (!collapsed) setExpanded(false);
@@ -609,6 +640,7 @@ export function ListingsMap({
       style={stuck && stuckNow ? { transform: "translateY(var(--nav-h, 0px))" } : undefined}
     >
       <StickyPanelProvider value={pinned}>
+      <RevealResultsProvider value={revealResults}>
       {/* Raka hörn i topp: annars syns listan som scrollar bakom genom rundningarna.
           Inline-stil, eftersom den måste vinna över `rounded-2xl` i .card oavsett
           hur Tailwind sorterar klasserna. */}
@@ -666,7 +698,7 @@ export function ListingsMap({
         </div>
       </div>
       <div
-        data-sticky-collapsible={collapsed ? "closed" : "open"}
+        data-sticky-collapsible
         className={`relative bg-canvas transition-[height] duration-300 ease-out ${
           collapsed ? "h-0 border-t-0" : `border-t border-line ${expanded ? "h-[70vh] min-h-[420px]" : "h-44 sm:h-72"}`
         }`}
@@ -704,6 +736,7 @@ export function ListingsMap({
           {footer}
         </div>
       )}
+      </RevealResultsProvider>
       </StickyPanelProvider>
     </div>
     </>

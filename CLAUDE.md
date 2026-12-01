@@ -353,10 +353,17 @@ helhetsbilden mitt i att man tittar på ett kvarter.
   `expanded` som styr höjden i utfällt läge. Rubrikraden syns alltid vid scroll.
 - Filterpanelen ligger i kartans fastnaglade behållare, mellan kartan och sorteringen.
 - Den fastnaglade behållaren **håller sin plats i flödet** med en uträknad marginal,
-  så att listan inte rycker när den fastnar. Det som fälls ihop (filterformuläret,
-  kartan) märks med `data-sticky-collapsible` och släpper sin plats när det stängs –
-  annars blev det ett tomrum stort som filterformuläret mellan panelen och träffarna
-  efter varje sökning.
+  så att listan inte rycker när den fastnar. Det som kan fällas ihop (filterformuläret,
+  kartan) märks med `data-sticky-collapsible` och släpper sin plats när det krymper –
+  annars blev det ett tomrum stort som filterformuläret mellan panelen och träffarna,
+  både när ett utfällt filter fastnade (det får då en maxhöjd) och efter en sökning.
+- **Scroll anchoring är avstängt** (`overflow-anchor: none` på `<html>`) medan panelen
+  kan fastna. Annars scrollar Chrome sidan uppåt lika mycket som panelen släpper,
+  för att hålla listan still – och tomrummet blir kvar. Ta inte bort det utan att
+  testa i Chrome.
+- **En sökning från den fastnaglade panelen scrollar tillbaka till panelens plats**
+  (`useRevealResults()`), så att de nya träffarna syns direkt under filtret i
+  stället för att ha scrollat förbi bakom panelen.
 - Fastnaglingen mäts med en sentinel via `IntersectionObserver`, inte genom att läsa
   positioner under scroll.
 - **Pekskärm har inget hover.** Första trycket på ett kort markerar huset på kartan,

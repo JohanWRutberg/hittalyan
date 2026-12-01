@@ -11,7 +11,7 @@ import { filtersToQuery, parseFilters } from "@/lib/filters";
 import { FilterFields, Check } from "@/components/filter-fields";
 import { useIsDesktop } from "@/lib/use-media-query";
 import type { Market } from "@/lib/markets";
-import { useStickyPanel } from "@/components/sticky-panel";
+import { useRevealResults, useStickyPanel } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import { ListingsNavLink, useListingsNav } from "@/components/listings-nav";
 
@@ -34,6 +34,7 @@ export function FilterPanel({
   // hörn där kartan och sorteringen tar vid, och en utfälld panel som inte får
   // svälja skärmen.
   const pinned = useStickyPanel();
+  const revealResults = useRevealResults();
   const isDesktop = useIsDesktop();
   // Öppen som standard bara på desktop när filter är aktiva; på mobil skulle
   // panelen annars trycka ner kartan och resultaten en hel skärm.
@@ -53,6 +54,9 @@ export function FilterPanel({
     // Utfälld tog den ofta hela skärmen på en telefon, så att träffarna hamnade
     // under kanten. Valen syns fortfarande i siffran bredvid rubriken.
     setOpen(false);
+    // Sökte man från den fastnaglade panelen kan listans början ha scrollat förbi
+    // bakom den. Tillbaka upp, så att de nya träffarna syns direkt under filtret.
+    revealResults();
   }
 
   return (
@@ -88,10 +92,9 @@ export function FilterPanel({
           </Link>
         </div>
       </div>
-      {/* Stabil behållare runt formuläret, så att den fastnaglade panelen ser om
-          det är på väg att fällas ihop (se listings-map.tsx). Formuläret självt
-          behåller sina gamla attribut medan det tonas ut. */}
-      <div data-sticky-collapsible={open ? "open" : "closed"}>
+      {/* Stabil behållare runt formuläret, som den fastnaglade panelen mäter för
+          att släppa platsen när formuläret krymper (se listings-map.tsx). */}
+      <div data-sticky-collapsible>
       <AnimatePresence initial={false}>
         {open && (
           <motion.form

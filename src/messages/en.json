@@ -481,6 +481,19 @@
       "errorSend": "Could not send the code. The address may already be taken.",
       "errorCode": "Wrong or expired code. Try again.",
       "note": "The code goes to the new address, so you need access to it. You will log in with the new address after the change."
+    },
+    "password": {
+      "title": "Password",
+      "current": "Current password",
+      "new": "New password (at least {min} characters)",
+      "revokeOthers": "Sign out on my other devices",
+      "submit": "Change password",
+      "saving": "Changing…",
+      "changed": "Your password has been changed.",
+      "errorCurrent": "Your current password is incorrect.",
+      "errorShort": "The new password must be at least {min} characters.",
+      "errorSame": "The new password must be different from the current one.",
+      "errorGeneric": "The password could not be changed. Please try again."
     }
   },
   "push": {

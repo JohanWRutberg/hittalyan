@@ -241,6 +241,10 @@ onödan. Den är **inte** säkerheten. Riktig kontroll sker i server components 
   som lever i 10 minuter och lagras hashade. Vid e-postbyte går koden till den **nya**
   adressen (`verifyCurrentEmail: false`), eftersom bytet redan kräver en inloggad session
   och poängen är att bevisa att den nya adressen ägs.
+- **Byte av lösenord** ligger under Profil på `/konto` (`password-change-form.tsx`,
+  Better Auths `changePassword`). Det kräver nuvarande lösenord, och "logga ut på
+  andra enheter" är förvalt. Glömt lösenord länkas inte därifrån: `/glomt-losenord`
+  skickar inloggade vidare till listan (`proxy.ts`).
 - `BETTER_AUTH_URL` måste vara exakt den adress webbläsaren faktiskt står på, alltså
   `https://www.hittalyan.se` med www. Apex omdirigerar (308) till www, och en avvikelse
   gör att Better Auths ursprungskontroll avvisar inloggningar med `INVALID_ORIGIN`.

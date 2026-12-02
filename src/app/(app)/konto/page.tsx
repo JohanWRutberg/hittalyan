@@ -13,6 +13,7 @@ import { MarketSwitcher } from "@/components/market-switcher";
 import { getCurrentMarket, getQueueDate } from "@/lib/market-context";
 import { marketInfo, marketOf } from "@/lib/markets";
 import { EmailChangeForm } from "@/components/email-change-form";
+import { PasswordChangeForm } from "@/components/password-change-form";
 import { FadeIn } from "@/components/motion";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -125,6 +126,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
             <div className="mt-6 border-t border-line pt-5">
               <h3 className="font-semibold">{t("email.title")}</h3>
               <div className="mt-3"><EmailChangeForm current={user.email} /></div>
+            </div>
+            <div className="mt-6 border-t border-line pt-5">
+              <h3 className="font-semibold">{t("password.title")}</h3>
+              <div className="mt-3"><PasswordChangeForm email={user.email} /></div>
             </div>
           </div>
         </div>

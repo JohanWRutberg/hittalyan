@@ -481,6 +481,19 @@
       "errorSend": "Kunde inte skicka koden. Adressen kan redan vara upptagen.",
       "errorCode": "Fel eller utgången kod. Försök igen.",
       "note": "Koden går till den nya adressen, så du måste ha tillgång till den. Inloggning sker med den nya adressen efter bytet."
+    },
+    "password": {
+      "title": "Lösenord",
+      "current": "Nuvarande lösenord",
+      "new": "Nytt lösenord (minst {min} tecken)",
+      "revokeOthers": "Logga ut på mina andra enheter",
+      "submit": "Byt lösenord",
+      "saving": "Byter…",
+      "changed": "Lösenordet är bytt.",
+      "errorCurrent": "Nuvarande lösenord stämmer inte.",
+      "errorShort": "Det nya lösenordet måste ha minst {min} tecken.",
+      "errorSame": "Det nya lösenordet måste skilja sig från det nuvarande.",
+      "errorGeneric": "Det gick inte att byta lösenord. Försök igen."
     }
   },
   "push": {

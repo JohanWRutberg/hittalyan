@@ -7,11 +7,22 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { signOut } from "@/lib/auth-client";
 
-export function NavLinks({ links, mobile }: { links: { href: string; label: string }[]; mobile?: boolean }) {
+/** Var länkraden får plats i sidhuvudet; under brytpunkten ligger den på en egen rad. */
+const INLINE_FROM = { md: "hidden items-center gap-1 md:flex", lg: "hidden items-center gap-1 lg:flex" } as const;
+
+export function NavLinks({
+  links,
+  mobile,
+  inlineFrom = "lg",
+}: {
+  links: { href: string; label: string }[];
+  mobile?: boolean;
+  inlineFrom?: keyof typeof INLINE_FROM;
+}) {
   const pathname = usePathname();
   const t = useTranslations("nav");
   return (
-    <nav aria-label={t("ariaMain")} className={mobile ? "flex gap-1 py-1" : "hidden items-center gap-1 lg:flex"}>
+    <nav aria-label={t("ariaMain")} className={mobile ? "flex gap-1 py-1" : INLINE_FROM[inlineFrom]}>
       {links.map((l) => {
         const active = l.href === "/lagenheter" ? pathname === "/lagenheter" : pathname.startsWith(l.href);
         return (

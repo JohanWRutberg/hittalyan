@@ -221,6 +221,11 @@ av dynamiska sidor helt, eftersom det inte finns något att förhämta.
 
 Att strypa det utloggade läget är ett medvetet val. Lätta inte på det utan att fråga.
 
+**Menyn är densamma överallt**, även på startsidan: `AppNav` för inloggade och
+`PublicNav` för utloggade (`components/nav.tsx`). Utloggade ser bara länkar som går
+att öppna utan konto – Lägenheter och Om oss. Pro, Konto, Bevakningar och Kontakt
+skickar en utloggad till inloggningen och hade bara varit en omväg dit.
+
 `src/proxy.ts` gör en optimistisk cookie-koll för att slippa rendera skyddade sidor i
 onödan. Den är **inte** säkerheten. Riktig kontroll sker i server components via
 `requireSession()`, och Pro-kontroll via `requirePro()` i server actions.

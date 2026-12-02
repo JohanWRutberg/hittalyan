@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { signUp } from "@/lib/auth-client";
 import { FadeIn } from "@/components/motion";
+import { usePageLoading } from "@/lib/page-loading";
 import { MarketPicker } from "@/components/market-picker";
 import type { Market } from "@/lib/markets";
 
@@ -17,6 +18,10 @@ export function RegisterForm({ initialMarket }: { initialMarket: Market }) {
   const [market, setMarket] = useState<Market>(initialMarket);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Efter lyckad registrering väntar vi på nästa sida; huset står kvar tills den har
+  // tagit över (komponenten försvinner då, och laddningen med den).
+  const [navigating, setNavigating] = useState(false);
+  usePageLoading(loading || navigating, t("register.submitting"));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -42,6 +47,7 @@ export function RegisterForm({ initialMarket }: { initialMarket: Market }) {
       setError(error.code === "USER_ALREADY_EXISTS" ? t("register.errorExists") : (error.message ?? t("register.errorGeneric")));
       return;
     }
+    setNavigating(true);
     router.push("/konto?ny=1");
     router.refresh();
   }

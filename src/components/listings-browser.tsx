@@ -14,8 +14,7 @@ import { CardLayoutSwitcher } from "@/components/card-layout-switcher";
 import type { Market } from "@/lib/markets";
 import { groupIdentical } from "@/lib/identical";
 import { ListingsNavProvider, useListingsNavState } from "@/components/listings-nav";
-import { PageLoaderCard } from "@/components/building-loader";
-import { createPortal } from "react-dom";
+import { usePageLoading } from "@/lib/page-loading";
 
 /** Kartans markörer har ett eget tak; korten paginerar så det räcker gott. */
 const MAX_MARKERS = 1500;
@@ -64,6 +63,8 @@ export function ListingsBrowser({
   // Sortering och filter navigerar via listan, så att den kan tonas ned medan
   // servern räknar fram den nya (se listings-nav.tsx).
   const nav = useListingsNavState(market);
+  // Laddningshuset medan en sökning, sortering eller rensning laddas.
+  usePageLoading(nav.pending, t("loading"));
 
   // Ingen ny navigering, bara adressen: listan är redan hämtad med den här
   // sökningen. Next fångar replaceState, så useSearchParams följer med.
@@ -263,17 +264,6 @@ export function ListingsBrowser({
       )}
 
       {pages > 1 && <Pagination page={current} pages={pages} onChange={setPage} />}
-
-      {/* Laddningshuset mitt på skärmen medan en sökning, sortering eller rensning
-          laddas. I en portal: kartans panel och korten har transform, och ett
-          transformerat föräldraelement gör `fixed` relativt sig självt. */}
-      {nav.pending &&
-        createPortal(
-          <div role="status" aria-live="polite">
-            <PageLoaderCard label={t("loading")} />
-          </div>,
-          document.body,
-        )}
     </div>
     </ListingsNavProvider>
   );

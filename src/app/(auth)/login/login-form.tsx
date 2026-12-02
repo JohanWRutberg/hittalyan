@@ -6,12 +6,17 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { signIn } from "@/lib/auth-client";
 import { FadeIn } from "@/components/motion";
+import { usePageLoading } from "@/lib/page-loading";
 
 export function LoginForm() {
   const t = useTranslations("auth");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Efter lyckad inloggning väntar vi på nästa sida; huset står kvar tills den har
+  // tagit över (komponenten försvinner då, och laddningen med den).
+  const [navigating, setNavigating] = useState(false);
+  usePageLoading(loading || navigating, t("login.submitting"));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,6 +32,7 @@ export function LoginForm() {
       setError(error.status === 403 && error.code === "BANNED_USER" ? t("login.errorBanned") : t("login.errorInvalid"));
       return;
     }
+    setNavigating(true);
     router.push("/lagenheter");
     router.refresh();
   }

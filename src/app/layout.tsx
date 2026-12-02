@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Analytics } from "@/components/analytics";
 import { CookieConsent } from "@/components/cookie-consent";
+import { GlobalPageLoader } from "@/components/global-page-loader";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -47,6 +48,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {/* useSearchParams kräver en Suspense-gräns för att sidorna ska kunna renderas statiskt. */}
           <Suspense fallback={null}>
             <Analytics gaId={gaId} />
+          </Suspense>
+          {/* Laddningshuset vid sidbyten och allt annat som tar tid. Läser
+              useSearchParams och behöver därför också en egen Suspense-gräns. */}
+          <Suspense fallback={null}>
+            <GlobalPageLoader />
           </Suspense>
         </NextIntlClientProvider>
       </body>

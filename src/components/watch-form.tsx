@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { usePageLoading } from "@/lib/page-loading";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Bell, Mail, Save } from "lucide-react";
@@ -32,6 +33,8 @@ export function WatchForm({
   const info = marketInfo(market);
   const tc = useTranslations("common");
   const [state, action, pending] = useActionState(saveWatch, undefined);
+  // Sparandet slutar med ett sidbyte till bevakningarna.
+  usePageLoading(pending, tc("saving"));
 
   return (
     <FadeIn>

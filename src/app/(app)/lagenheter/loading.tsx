@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Skeleton } from "@/components/skeleton";
-import { PageLoaderCard } from "@/components/building-loader";
+import { PageLoadingMarker } from "@/components/global-page-loader";
 
 /**
  * Skelett för annonslistan. Formen följer den riktiga sidan – rubrik, kötidskort,
@@ -22,8 +22,8 @@ export default async function Loading() {
         <Skeleton className="h-14 w-56 max-w-full rounded-2xl" />
       </div>
 
-      {/* Samma laddningshus som när en sökning laddas, ovanpå skelettet. */}
-      <PageLoaderCard label={tl("loading")} />
+      {/* Laddningshuset ovanpå skelettet, samma som när en sökning laddas. */}
+      <PageLoadingMarker label={tl("loading")} />
 
       {/* Kartan, i samma höjd som den fällda kartan har */}
       <Skeleton className="h-44 rounded-2xl sm:h-72" />

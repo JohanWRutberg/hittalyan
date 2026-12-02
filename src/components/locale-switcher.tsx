@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { usePageLoading } from "@/lib/page-loading";
 import { setLocale } from "@/lib/locale-actions";
 import { LOCALES, type Locale } from "@/i18n/config";
 
@@ -44,6 +45,8 @@ export function LocaleSwitcher({ compact }: { compact?: boolean }) {
   const t = useTranslations("common");
   const router = useRouter();
   const [pending, start] = useTransition();
+  // Hela sidan renderas om på det nya språket.
+  usePageLoading(pending);
 
   return (
     <div className={`flex items-center gap-0.5 rounded-xl border border-line bg-surface p-0.5 ${pending ? "opacity-60" : ""}`} role="group" aria-label={t("language")}>

@@ -205,7 +205,9 @@
       "popupAverageTitle": "Similar homes in this area required {years} in the queue on average.",
       "fold": "Collapse",
       "unfold": "Show map",
-      "summaryShort": "{listings} homes"
+      "summaryShort": "{listings} homes",
+      "legendNew": "New in the last 24 h",
+      "legendOld": "Older"
     },
     "viewport": {
       "showing": "Showing {count} of {total} within the map view.",

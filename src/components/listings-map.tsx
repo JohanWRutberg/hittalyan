@@ -641,6 +641,7 @@ export function ListingsMap({
   }, [expanded, stuck]);
 
   const buildings = groupPoints(points).length;
+  const hasNew = points.some((p) => p.isNew);
 
   return (
     <>
@@ -728,6 +729,22 @@ export function ListingsMap({
         )}
         {failed && (
           <div className="absolute inset-0 grid place-items-center text-sm text-muted">{t("failed")}</div>
+        )}
+        {/* Teckenförklaring. Visas bara när det finns nya annonser: utan dem är alla
+            nålar gröna och det finns ingen skillnad att förklara (utloggade ser bara
+            annonser äldre än ett dygn). Ligger nere till vänster, där MapLibre inte
+            har några egna kontroller. */}
+        {ready && !failed && hasNew && (
+          <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-3 rounded-lg border border-line bg-surface/90 px-2 py-1 text-[11px] text-muted shadow-sm">
+            <span className="flex items-center gap-1.5">
+              <span className="lm-legend__dot lm-legend__dot--new" aria-hidden />
+              {t("legendNew")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="lm-legend__dot" aria-hidden />
+              {t("legendOld")}
+            </span>
+          </div>
         )}
       </div>
       </div>

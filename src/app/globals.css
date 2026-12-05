@@ -516,6 +516,18 @@ input[type="radio"]:not(:disabled),
 .lm-marker--new .lm-marker__halo {
   background: #f59e0b;
 }
+/* Prickarna i kartans teckenförklaring, i samma färger som nålarna. */
+.lm-legend__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--color-brand-500), var(--color-brand-700));
+  border: 1.5px solid var(--marker-ring);
+  flex-shrink: 0;
+}
+.lm-legend__dot--new {
+  background: linear-gradient(160deg, #f59e0b, #d97706);
+}
 .lm-marker:hover .lm-marker__pin {
   transform: rotate(-45deg) scale(1.18);
   box-shadow: 0 4px 10px rgb(15 23 42 / 0.3), 0 12px 24px -8px rgb(21 126 108 / 0.7);

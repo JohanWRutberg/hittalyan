@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { RefreshCw, ShieldOff, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { adminBan, adminDeleteUser, adminRunPoll, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
 import { Crown } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 export function RunPollButton() {
   const t = useTranslations("admin");
@@ -27,6 +28,7 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
   const t = useTranslations("admin.actions");
   const tu = useTranslations("admin.users");
   const [pending, start] = useTransition();
+  const [confirming, setConfirming] = useState<"removePro" | "delete" | null>(null);
   if (isSelf) return <span className="text-xs text-muted">{tu("you")}</span>;
   const admin = user.role === "admin";
   return (
@@ -37,7 +39,7 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
         title={user.plan === "pro" ? t("removePro") : t("givePro")}
         onClick={() => {
           if (user.plan === "pro") {
-            if (confirm(t("confirmRemovePro", { name: user.name }))) start(() => adminSetPlan(user.id, "free", null));
+            setConfirming("removePro");
           } else {
             const m = prompt(t("promptMonths", { name: user.name }), "3");
             if (m !== null) start(() => adminSetPlan(user.id, "pro", m.trim() ? Number(m) : null));
@@ -70,12 +72,19 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
         type="button"
         className="btn-ghost px-2 py-1.5 hover:text-danger"
         title={t("delete")}
-        onClick={() => {
-          if (confirm(t("confirmDelete", { name: user.name }))) start(() => adminDeleteUser(user.id));
-        }}
+        onClick={() => setConfirming("delete")}
       >
         <Trash2 className="size-4" />
       </button>
+      <ConfirmDialog
+        open={confirming !== null}
+        title={confirming === "delete" ? t("confirmDelete", { name: user.name }) : t("confirmRemovePro", { name: user.name })}
+        confirmLabel={confirming === "delete" ? t("delete") : t("removePro")}
+        onConfirm={() =>
+          start(() => (confirming === "delete" ? adminDeleteUser(user.id) : adminSetPlan(user.id, "free", null)))
+        }
+        onClose={() => setConfirming(null)}
+      />
     </div>
   );
 }

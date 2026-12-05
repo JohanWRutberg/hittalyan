@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { motion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, BellOff, Mail, Pencil, Trash2 } from "lucide-react";
@@ -11,12 +11,14 @@ import { formatKr } from "@/lib/format";
 import type { Locale } from "@/i18n/config";
 import { marketInfo, marketOf } from "@/lib/markets";
 import { useAnimateEntrance } from "@/lib/use-entrance";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 export function WatchCard({ watch: w, hits, index }: { watch: Watch; hits: number; index: number }) {
   const t = useTranslations("watches.card");
   const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const [pending, start] = useTransition();
+  const [confirming, setConfirming] = useState(false);
   // Bevakningar fortsätter notifiera även efter ett kösbyte, så staden står med.
   const info = marketInfo(marketOf(w.market));
   const parts: string[] = [];
@@ -73,14 +75,20 @@ export function WatchCard({ watch: w, hits, index }: { watch: Watch; hits: numbe
             type="button"
             className="btn-ghost px-2.5 py-1.5 hover:text-danger"
             title={tc("delete")}
-            onClick={() => {
-              if (confirm(t("confirmDelete", { name: w.name }))) start(() => deleteWatch(w.id));
-            }}
+            onClick={() => setConfirming(true)}
           >
             <Trash2 className="size-4" />
           </button>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        title={t("deleteTitle")}
+        description={t("deleteBody", { name: w.name })}
+        confirmLabel={tc("delete")}
+        onConfirm={() => start(() => deleteWatch(w.id))}
+        onClose={() => setConfirming(false)}
+      />
     </motion.div>
   );
 }

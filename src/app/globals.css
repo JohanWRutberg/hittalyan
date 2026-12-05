@@ -250,8 +250,25 @@ input[type="radio"]:not(:disabled),
   }
 }
 
+/* Bekräftelsedialogen (confirm-dialog.tsx) glider upp en aning ur bakgrunden. */
+@keyframes confirm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.confirm-dialog {
+  animation: confirm-dialog-in 180ms ease-out;
+}
+.confirm-dialog::backdrop {
+  background: rgb(2 6 23 / 0.55);
+  animation: lightbox-in 180ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [role="dialog"] {
+  [role="dialog"],
+  .confirm-dialog,
+  .confirm-dialog::backdrop {
     animation: none !important;
   }
 }

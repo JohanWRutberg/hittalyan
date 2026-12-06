@@ -248,7 +248,9 @@ någon av dem för att en annan "redan täcker":
   kallar det provperiod; `/pro` förklarar det under knappen.
 - En prenumeration som avbryts **omedelbart** i Stripe tar Pro med sig direkt
   (`endOfDeleted()`), men bara den tid prenumerationen själv gett. Avbryts den före
-  första dragningen ligger den tidigare Pro-tiden kvar. Uppsagd till periodens slut
+  första dragningen får användaren tillbaka exakt den Pro-tid hen hade innan
+  (`proUntil` i prenumerationens metadata) – inte de två dygn Stripe kräver som
+  minsta startsträcka, annars går det att få gratisdygn genom att teckna och säga upp. Uppsagd till periodens slut
   sparas som `canceling` och visas som uppsagd, inte som "förnyas automatiskt".
 
 `src/proxy.ts` gör en optimistisk cookie-koll för att slippa rendera skyddade sidor i

@@ -75,7 +75,16 @@ export async function createCheckoutUrl(
     allow_promotion_codes: true,
     metadata: { userId: user.id, priceKey: key },
     ...(def.mode === "payment" ? { invoice_creation: { enabled: true } } : {}),
-    ...(startsAt ? { subscription_data: { trial_end: Math.floor(startsAt.getTime() / 1000) } } : {}),
+    // `proUntil` är Pro-tiden användaren hade innan. Den behövs om prenumerationen
+    // avslutas före första dragningen (se `endOfDeleted()`).
+    ...(startsAt
+      ? {
+          subscription_data: {
+            trial_end: Math.floor(startsAt.getTime() / 1000),
+            metadata: { [PRO_UNTIL]: user.planExpiresAt?.toISOString() ?? "" },
+          },
+        }
+      : {}),
     // Stripe kallar tiden fram till första dragningen "N dagar gratis" och knappen
     // "Starta provperiod". Det går inte att byta ord på, men en rad vid knappen
     // säger att dagarna är den Pro man redan har.
@@ -267,6 +276,9 @@ function laterOf(a: Date | null, b: Date | null): Date | null {
   return a > b ? a : b;
 }
 
+/** Metadata på en uppskjuten prenumeration: Pro-tiden användaren hade innan. */
+const PRO_UNTIL = "proUntil";
+
 /**
  * När Pro tar slut för en prenumeration som är avslutad.
  *
@@ -283,12 +295,28 @@ function laterOf(a: Date | null, b: Date | null): Date | null {
  * En prenumeration som avslutas **innan första dragningen** har inte gett någon
  * tid alls. Den tecknades med `trial_end` för att börja när nuvarande Pro tar
  * slut (`subscriptionStartsAt()`), och tiden fram till dess kommer från
- * provperioden, passet eller en admin. Den ligger kvar orörd – annars tog en
- * uppsägning dagen efter köpet bort en månad Pro som man redan hade.
+ * provperioden, passet eller en admin. Användaren får tillbaka precis den tiden,
+ * `proUntil` i metadatan, varken mer eller mindre:
+ *
+ * - Utan den tog en uppsägning dagen efter köpet bort en månad Pro som man
+ *   redan hade.
+ * - Men `trial_end` kan ligga **längre fram** än den tiden: Stripe kräver minst
+ *   två dygn, så den som hade en dag kvar fick starten två dygn fram, och
+ *   webhooken förlängde Pro dit. Att behålla det vid uppsägning gav ett dygn
+ *   gratis per varv – teckna, säg upp, teckna igen, i all evighet.
+ *
+ * Har ett pass köpts under tiden räcker Pro längre än `trial_end`, och då ligger
+ * passets tid kvar som vanligt. Saknas `proUntil` (tecknad före spärren) behålls
+ * nuvarande tid.
  */
 function endOfDeleted(sub: Stripe.Subscription, end: Date | null, current: Date | null): Date {
   const endedAt = sub.ended_at ? new Date(sub.ended_at * 1000) : new Date();
-  if (sub.trial_end && endedAt.getTime() <= sub.trial_end * 1000) return current ?? endedAt;
+  if (sub.trial_end && endedAt.getTime() <= sub.trial_end * 1000) {
+    const passBought = current && current.getTime() > sub.trial_end * 1000 + 60_000;
+    const before = sub.metadata?.[PRO_UNTIL] ? new Date(sub.metadata[PRO_UNTIL]) : null;
+    const kept = passBought || !before || Number.isNaN(before.getTime()) ? current : before;
+    return kept && kept > endedAt ? kept : endedAt;
+  }
   // En minuts marginal: utan pass är `current` samma tidpunkt som `end`.
   const beyondPeriod = current && (!end || current.getTime() > end.getTime() + 60_000);
   return beyondPeriod && current > endedAt ? current : endedAt;

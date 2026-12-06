@@ -5,8 +5,9 @@ import { createPortalUrl, stripeConfigured } from "@/lib/stripe";
 
 export async function POST(req: NextRequest) {
   const session = await getSession();
-  if (!session) return NextResponse.redirect(new URL("/login", req.url));
-  if (!stripeConfigured()) return NextResponse.redirect(new URL("/pro?status=unconfigured", req.url));
+  // 303: en POST ska bli en vanlig sidvisning, inte postas vidare (se checkout).
+  if (!session) return NextResponse.redirect(new URL("/login", req.url), { status: 303 });
+  if (!stripeConfigured()) return NextResponse.redirect(new URL("/pro?status=unconfigured", req.url), { status: 303 });
   const user = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id } });
   if (!user.stripeCustomerId) return NextResponse.redirect(new URL("/pro?status=nocustomer", req.url), { status: 303 });
   try {

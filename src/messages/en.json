@@ -565,6 +565,7 @@
       "error": "Something went wrong with the payment. Try again or contact us.",
       "unconfigured": "Payments are not enabled in this environment yet.",
       "required": "Watches are a Pro feature. Pick a plan below to continue.",
+      "included": "You already have Pro with no end date, so there is nothing to buy.",
       "subscribed": "You already have a subscription that renews, and a pass on top would pay for the same months twice. Cancel the subscription under “Manage billing” first and the pass is added after it.",
       "nocustomer": "You have no purchase to manage yet."
     },
@@ -641,6 +642,7 @@
         "lapsed": "Your Pro period ended {date}.",
         "free": "Browse, filter and see your odds. Watches require Pro.",
         "trial": "The trial runs for {days} more {days, plural, =1 {day} other {days}}.",
+        "starts": "Your subscription starts on {date}. Nothing is charged before then.",
         "renewing": "Renews automatically {date}.",
         "ending": "Cancelled. Pro is valid until {date}.",
         "until": "Valid until {date}.",

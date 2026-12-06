@@ -12,6 +12,7 @@ import { getCurrentMarket } from "@/lib/market-context";
 import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
+import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
 
 export type ActionState = { error?: string; ok?: boolean; summary?: string } | undefined;
 
@@ -154,6 +155,10 @@ export async function adminUnban(userId: string) {
 export async function adminDeleteUser(userId: string) {
   const session = await requireAdmin();
   if (userId === session.user.id) return;
+  // Prenumerationen avslutas först: ett borttaget konto ska inte fortsätta betala.
+  // Återbetalning av innevarande period är ett eget beslut och görs i Stripe.
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { stripeCustomerId: true } });
+  if (user?.stripeCustomerId && stripeConfigured()) await cancelAllSubscriptions(user.stripeCustomerId);
   await auth.api.removeUser({ headers: await headers(), body: { userId } });
   revalidatePath("/admin");
 }

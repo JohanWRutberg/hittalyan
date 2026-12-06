@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { BellPlus, Check, Crown } from "lucide-react";
@@ -32,10 +32,7 @@ export function PurchaseDialog({ purchase }: { purchase: CompletedPurchase }) {
 
   function handleClose() {
     setOpen(false);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("status");
-    url.searchParams.delete("session_id");
-    window.history.replaceState(window.history.state, "", url);
+    clearStatusParam();
   }
 
   return (
@@ -82,4 +79,23 @@ export function PurchaseDialog({ purchase }: { purchase: CompletedPurchase }) {
       </form>
     </ModalDialog>
   );
+}
+
+/** Tar bort kassans `status` och `session_id` ur adressen, utan ny hämtning. */
+function clearStatusParam() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("status") && !url.searchParams.has("session_id")) return;
+  url.searchParams.delete("status");
+  url.searchParams.delete("session_id");
+  window.history.replaceState(window.history.state, "", url);
+}
+
+/**
+ * Städar adressen när en statusrad på /pro visats ("Köpet avbröts" och liknande).
+ * Raden står kvar tills man lämnar sidan, men kommer inte tillbaka vid en
+ * omladdning – förut stod "Köpet avbröts" kvar varje gång.
+ */
+export function ClearStatusParam() {
+  useEffect(clearStatusParam, []);
+  return null;
 }

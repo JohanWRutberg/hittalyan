@@ -565,6 +565,7 @@
       "error": "Något gick fel med betalningen. Försök igen eller kontakta oss.",
       "unconfigured": "Betalningar är inte aktiverade i den här miljön än.",
       "required": "Bevakningar är en Pro-funktion. Välj en plan nedan för att fortsätta.",
+      "included": "Du har redan Pro utan slutdatum, så det finns inget att köpa.",
       "subscribed": "Du har redan en prenumeration som förnyas, och ett pass ovanpå hade betalat samma månader två gånger. Säg upp prenumerationen under “Hantera betalning” först, så läggs passet efter den.",
       "nocustomer": "Du har inget köp att hantera än."
     },
@@ -641,6 +642,7 @@
         "lapsed": "Din Pro-period gick ut {date}.",
         "free": "Bläddra, filtrera och se din chans. Bevakningar kräver Pro.",
         "trial": "Provperioden gäller {days} {days, plural, =1 {dag} other {dagar}} till.",
+        "starts": "Prenumerationen börjar {date}. Inget dras innan dess.",
         "renewing": "Förnyas automatiskt {date}.",
         "ending": "Uppsagd. Pro gäller till {date}.",
         "until": "Gäller till {date}.",

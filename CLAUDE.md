@@ -250,8 +250,22 @@ någon av dem för att en annan "redan täcker":
   (`endOfDeleted()`), men bara den tid prenumerationen själv gett. Avbryts den före
   första dragningen får användaren tillbaka exakt den Pro-tid hen hade innan
   (`proUntil` i prenumerationens metadata) – inte de två dygn Stripe kräver som
-  minsta startsträcka, annars går det att få gratisdygn genom att teckna och säga upp. Uppsagd till periodens slut
-  sparas som `canceling` och visas som uppsagd, inte som "förnyas automatiskt".
+  minsta startsträcka, annars går det att få gratisdygn genom att teckna och säga upp.
+  Uppsagd till periodens slut sparas som `canceling` och visas som uppsagd, inte som
+  "förnyas automatiskt". En som väntar på första dragningen (`trialing`) visas som
+  "börjar {datum}".
+- Pro utan slutdatum (admin, eller tills vidare från en admin) har inget att köpa:
+  knapparna är utslagna och checkout-routen nekar (`hasLastingPro()`).
+- Ett konto som tas bort i adminportalen får sina prenumerationer avslutade först.
+
+**Webhooken** (`applyStripeEvent()`) ska tåla att Stripe skickar om och i fel ordning:
+
+- Händelsen bokförs före hanteringen men tas bort igen om hanteringen kastar, så att
+  Stripes omförsök faktiskt körs. Förut avfärdades det som "redan hanterad".
+- Prenumerationen läses **på nytt** ur Stripe i stället för ur händelsen. Vid ett
+  omedelbart avbrott kommer `updated` och `deleted` nästan samtidigt; kom `updated`
+  sist återställdes Pro till periodens slut.
+- En sen händelse om en gammal, avslutad prenumeration rör inte den som gäller nu.
 
 `src/proxy.ts` gör en optimistisk cookie-koll för att slippa rendera skyddade sidor i
 onödan. Den är **inte** säkerheten. Riktig kontroll sker i server components via

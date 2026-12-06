@@ -8,7 +8,7 @@ import { describePlan, passEndsAt, planButton, planState, subscriptionStartsAt }
 import { completedPurchase, priceDefs, stripeConfigured } from "@/lib/stripe";
 import { formatDate } from "@/lib/format";
 import { FadeIn } from "@/components/motion";
-import { PurchaseDialog } from "@/components/purchase-dialog";
+import { ClearStatusParam, PurchaseDialog } from "@/components/purchase-dialog";
 import type { Locale } from "@/i18n/config";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,6 +23,7 @@ const STATUS_CLS: Record<string, string> = {
   unconfigured: "border-warn-line bg-warn-soft text-warn",
   required: "border-warn-line bg-warn-soft text-warn",
   subscribed: "border-warn-line bg-warn-soft text-warn",
+  included: "border-accent-line bg-accent-soft text-accent-strong",
   nocustomer: "border-line bg-surface text-muted",
 };
 
@@ -57,7 +58,12 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
       </div>
 
       {purchase && <PurchaseDialog purchase={purchase} />}
-      {statusKey && <FadeIn className={`rounded-2xl border px-4 py-3 text-sm ${STATUS_CLS[statusKey]}`}>{t(`status.${statusKey}`)}</FadeIn>}
+      {statusKey && (
+        <FadeIn className={`rounded-2xl border px-4 py-3 text-sm ${STATUS_CLS[statusKey]}`}>
+          <ClearStatusParam />
+          {t(`status.${statusKey}`)}
+        </FadeIn>
+      )}
 
       <FadeIn className={`card flex flex-wrap items-center justify-between gap-4 p-5 ${info.active ? "border-accent-line" : ""}`}>
         <div className="flex items-center gap-3">
@@ -98,7 +104,9 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
                 <button
                   type="submit"
                   disabled={!p.id || !stripeConfigured() || button.disabled}
-                  className={`w-full ${highlight ? "btn-primary" : "btn-secondary"}`}
+                  // En utslagen knapp ska inte se ut som huvudvalet, inte ens på det
+                  // framhävda kortet.
+                  className={`w-full ${highlight && !button.disabled ? "btn-primary" : "btn-secondary"}`}
                 >
                   {t(`button.${button.key}`)}
                 </button>

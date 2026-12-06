@@ -11,8 +11,16 @@ export function hasPro(u: PlanUser, now = new Date()): boolean {
   return u.planExpiresAt == null || u.planExpiresAt > now;
 }
 
+/**
+ * Pro utan slutdatum: admin, eller Pro som en admin gett tills vidare. Det finns
+ * ingenting att köpa – ett köp hade betalat för tid som redan är given.
+ */
+export function hasLastingPro(u: PlanUser, now = new Date()): boolean {
+  return u.role === "admin" || (hasPro(u, now) && u.planExpiresAt == null);
+}
+
 export type PlanLabelKey = "admin" | "free" | "trial" | "pro";
-export type PlanDetailKey = "admin" | "lapsed" | "free" | "trial" | "renewing" | "ending" | "until" | "indefinite";
+export type PlanDetailKey = "admin" | "lapsed" | "free" | "trial" | "starts" | "renewing" | "ending" | "until" | "indefinite";
 
 /** Rå plandata utan text; etiketterna översätts via pro.plan.* i ordlistan. */
 export interface PlanState {
@@ -108,7 +116,12 @@ export function planState(u: PlanUser, now = new Date()): PlanState {
     return { ...base, active: false, labelKey: "free", detailKey: lapsed ? "lapsed" : "free", expiresAt, source: u.planSource, daysLeft: null };
   }
   if (u.planSource === "trial") return { ...base, active: true, labelKey: "trial", detailKey: "trial", expiresAt, source: "trial", daysLeft };
-  if (renewing) return { ...base, active: true, labelKey: "pro", detailKey: "renewing", expiresAt, source: "stripe", daysLeft, renewing: true };
+  // `trialing` är en prenumeration som väntar på att tidigare Pro tar slut (se
+  // `subscriptionStartsAt()`). Inget har dragits, så det är ingen förnyelse än.
+  if (renewing) {
+    const detailKey = u.stripeSubscriptionStatus === "trialing" ? "starts" : "renewing";
+    return { ...base, active: true, labelKey: "pro", detailKey, expiresAt, source: "stripe", daysLeft, renewing: true };
+  }
   if (ending) return { ...base, active: true, labelKey: "pro", detailKey: "ending", expiresAt, source: "stripe", daysLeft, ending: true };
   return { ...base, active: true, labelKey: "pro", detailKey: expiresAt ? "until" : "indefinite", expiresAt, source: u.planSource, daysLeft };
 }
@@ -157,6 +170,9 @@ export function planButton(state: PlanState, price: PlanPrice, currentPriceId: s
   // fått Pro tilldelad av en admin har också `source === "admin"`, men hennes Pro
   // tar slut ett datum, och hon ska kunna förlänga det som vem som helst.
   if (state.labelKey === "admin") return { key: "included", disabled: true };
+
+  // Pro tills vidare, utan slutdatum (given av en admin). Samma sak: allt ingår.
+  if (state.active && state.expiresAt == null) return { key: "included", disabled: true };
 
   // Utan Pro: "Förnya" om man haft det förut, annars ett vanligt val.
   if (!state.active) return { key: state.detailKey === "lapsed" ? "renew" : "choose", disabled: false };

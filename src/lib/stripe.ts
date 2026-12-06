@@ -155,6 +155,34 @@ export async function createPortalUrl(customerId: string): Promise<string> {
   return session.url;
 }
 
+/**
+ * Kundportalen öppnad direkt på bekräftelsen av ett planbyte, i stället för på
+ * översikten där man själv fick leta fram "Uppdatera abonnemang" och välja plan.
+ *
+ * Bara för en prenumeration som löper. En uppsagd ska först återupptas, och det
+ * görs i den vanliga portalen. Går flödet inte att öppna (Stripe nekar, eller
+ * planbyten är avstängda i portalens inställningar) blir det den vanliga portalen.
+ */
+export async function createPlanChangeUrl(customerId: string, sub: Stripe.Subscription, priceId: string | undefined): Promise<string> {
+  const item = sub.items.data[0];
+  if (!item || !priceId || isEnding(sub) || item.price.id === priceId) return createPortalUrl(customerId);
+  try {
+    const session = await stripe().billingPortal.sessions.create({
+      customer: customerId,
+      return_url: `${appUrl()}/pro`,
+      flow_data: {
+        type: "subscription_update_confirm",
+        subscription_update_confirm: { subscription: sub.id, items: [{ id: item.id, price: priceId, quantity: 1 }] },
+        after_completion: { type: "redirect", redirect: { return_url: `${appUrl()}/pro` } },
+      },
+    });
+    return session.url;
+  } catch (err) {
+    console.error("[stripe] planbyte i portalen:", err);
+    return createPortalUrl(customerId);
+  }
+}
+
 // ---------- Spärrar mot dubbel betalning ----------
 //
 // Ingen ska betala två gånger för samma tid. Spärrarna ligger i lager:
@@ -174,6 +202,15 @@ const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid"]);
 export async function liveSubscriptions(customerId: string): Promise<Stripe.Subscription[]> {
   const list = await stripe().subscriptions.list({ customer: customerId, status: "all", limit: 20 });
   return list.data.filter((s) => LIVE_STATUSES.has(s.status));
+}
+
+/**
+ * Avslutar kundens prenumerationer direkt, när kontot tas bort. Annars fortsätter
+ * Stripe dra pengar för ett konto som inte längre finns. Kastar om det inte går,
+ * så att kontot inte tas bort medan det fortfarande betalar.
+ */
+export async function cancelAllSubscriptions(customerId: string): Promise<void> {
+  for (const sub of await liveSubscriptions(customerId)) await stripe().subscriptions.cancel(sub.id);
 }
 
 /** Uppsagd, men löper till periodens slut eller ett bestämt datum. */
@@ -329,12 +366,32 @@ async function userForCustomer(customerId: string) {
 /**
  * Tillämpar en Stripe-händelse på databasen. Idempotent: samma event-id hanteras en gång.
  * Returnerar en kort beskrivning för loggning.
+ *
+ * Händelsen bokförs **innan** den hanteras, så att två samtidiga leveranser av
+ * samma händelse inte båda hanteras – den andra krockar på id:t. Men går
+ * hanteringen fel tas bokföringen bort igen. Förut låg den kvar: webhooken svarade
+ * 500, Stripe försökte igen, och omförsöket avfärdades som "redan hanterad". Ett
+ * köp som föll på en tillfällig databastimeout gav då aldrig Pro.
  */
 export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
-  const seen = await prisma.stripeEvent.findUnique({ where: { id: event.id } });
-  if (seen) return `redan hanterad: ${event.type}`;
-  await prisma.stripeEvent.create({ data: { id: event.id, type: event.type } });
+  try {
+    await prisma.stripeEvent.create({ data: { id: event.id, type: event.type } });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return `redan hanterad: ${event.type}`;
+    throw err;
+  }
+  try {
+    return await handleStripeEvent(event);
+  } catch (err) {
+    await prisma.stripeEvent.delete({ where: { id: event.id } }).catch(() => undefined);
+    throw err;
+  }
+}
 
+/** Statusar som sparas för en prenumeration som fortfarande gäller. */
+const STORED_LIVE = new Set([...LIVE_STATUSES, ENDING_STATUS]);
+
+async function handleStripeEvent(event: Stripe.Event): Promise<string> {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object;
@@ -347,9 +404,11 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
         const months = def?.passMonths ?? 3;
         // Förläng från nuvarande slutdatum om Pro redan gäller, annars från nu
         const expires = passEndsAt(user, months);
+        // `stripePriceId` lämnas orört: den säger vilken prenumeration användaren
+        // har, och ett pass ovanpå en uppsagd prenumeration ska inte sudda ut den.
         await prisma.user.update({
           where: { id: user.id },
-          data: { plan: "pro", planSource: "stripe", planExpiresAt: expires, stripeCustomerId: customerId ?? user.stripeCustomerId, stripePriceId: def?.id ?? null },
+          data: { plan: "pro", planSource: "stripe", planExpiresAt: expires, stripeCustomerId: customerId ?? user.stripeCustomerId },
         });
         return `pass ${months} mån till ${user.email}`;
       }
@@ -360,23 +419,34 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
-      const sub = event.data.object;
+      // Stripe lovar inte att händelserna kommer i ordning. Vid ett omedelbart
+      // avbrott kommer `updated` och `deleted` nästan samtidigt, och kom `updated`
+      // sist återställdes Pro till periodens slut. Prenumerationen läses därför
+      // som den är **nu**, och händelsen säger bara att något har ändrats.
+      const sub = await stripe().subscriptions.retrieve(event.data.object.id);
       const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
       const user = await userForCustomer(customerId);
       if (!user) return `subscription: okänd kund ${customerId}`;
       // En dubblett får aldrig röra planen: den avslutas och betalas tillbaka.
       if (sub.metadata?.[DUPLICATE_FLAG] === "true") return `dubblett ignorerad: ${sub.id}`;
+      const ended = sub.status === "canceled" || sub.status === "incomplete_expired";
+      // En sen händelse om en gammal, avslutad prenumeration får inte skriva över
+      // den som gäller nu.
+      if (ended && user.stripeSubscriptionId && user.stripeSubscriptionId !== sub.id && STORED_LIVE.has(user.stripeSubscriptionStatus ?? "")) {
+        return `gammal prenumeration ignorerad: ${sub.id}`;
+      }
       if (event.type === "customer.subscription.created") {
         const stopped = await stopDuplicate(sub, customerId, user.email);
         if (stopped) return stopped;
       }
       const activeStatuses = new Set(["active", "trialing", "past_due"]);
       const end = periodEnd(sub);
-      const deleted = event.type === "customer.subscription.deleted";
+      const deleted = ended;
       const isActive = activeStatuses.has(sub.status) && !deleted;
       // Har användaren ett pass som räcker längre än prenumerationsperioden är det
-      // passet som gäller – den tiden är redan betald.
-      const expires = deleted ? endOfDeleted(sub, end, user.planExpiresAt) : laterOf(user.planExpiresAt, end);
+      // passet som gäller – den tiden är redan betald. En prenumeration som inte är
+      // betald (`incomplete`, `unpaid`) förlänger ingenting.
+      const expires = deleted ? endOfDeleted(sub, end, user.planExpiresAt) : isActive ? laterOf(user.planExpiresAt, end) : user.planExpiresAt;
       await prisma.user.update({
         where: { id: user.id },
         data: {

@@ -369,7 +369,7 @@ input[type="radio"]:not(:disabled),
   @apply btn bg-brand-600 text-white shadow-soft hover:bg-brand-700 active:scale-[0.98];
 }
 @utility btn-secondary {
-  @apply btn border border-line bg-surface text-ink hover:border-accent-line-strong hover:bg-accent-soft;
+  @apply btn border border-line bg-surface text-ink hover:border-accent-line-strong hover:bg-accent-soft disabled:hover:border-line disabled:hover:bg-surface;
 }
 @utility btn-ghost {
   @apply btn text-muted hover:bg-subtle hover:text-ink;

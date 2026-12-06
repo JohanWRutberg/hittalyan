@@ -1,5 +1,7 @@
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
+import { ENDING_STATUS, subscriptionStartsAt, type PlanUser } from "@/lib/plan";
+import { sendOpsAlert } from "@/lib/notify";
 
 /**
  * Stripe: prenumeration (månad/år) eller engångspass (3 månader).
@@ -44,10 +46,20 @@ export async function ensureCustomer(user: { id: string; email: string; name: st
   return customer.id;
 }
 
-export async function createCheckoutUrl(user: { id: string; email: string; name: string; stripeCustomerId: string | null; locale?: string }, key: PriceKey): Promise<string> {
+export async function createCheckoutUrl(
+  user: PlanUser & { id: string; email: string; name: string; stripeCustomerId: string | null; locale?: string },
+  key: PriceKey,
+): Promise<string> {
   const def = priceDefs().find((p) => p.key === key);
   if (!def?.id) throw new Error("Priset är inte konfigurerat");
   const customer = await ensureCustomer(user);
+  // Har användaren redan Pro till ett datum börjar prenumerationen dra pengar då,
+  // inte nu. Se `subscriptionStartsAt()`.
+  const startsAt = def.mode === "subscription" ? subscriptionStartsAt(user) : null;
+  // En kassa i taget. En äldre som står öppen i en annan flik, eller efter ett
+  // dubbelklick, stängs innan den nya skapas – annars går båda att betala.
+  const open = await stripe().checkout.sessions.list({ customer, status: "open", limit: 20 });
+  await Promise.all(open.data.map((s) => stripe().checkout.sessions.expire(s.id).catch(() => undefined)));
   const session = await stripe().checkout.sessions.create({
     mode: def.mode,
     customer,
@@ -61,6 +73,7 @@ export async function createCheckoutUrl(user: { id: string; email: string; name:
     allow_promotion_codes: true,
     metadata: { userId: user.id, priceKey: key },
     ...(def.mode === "payment" ? { invoice_creation: { enabled: true } } : {}),
+    ...(startsAt ? { subscription_data: { trial_end: Math.floor(startsAt.getTime() / 1000) } } : {}),
   });
   if (!session.url) throw new Error("Stripe gav ingen checkout-URL");
   return session.url;
@@ -69,10 +82,15 @@ export async function createCheckoutUrl(user: { id: string; email: string; name:
 /** Det tackmodalen på /pro visar om ett genomfört köp. */
 export interface CompletedPurchase {
   priceKey: PriceKey;
-  /** Betalt belopp i kronor, efter eventuell kampanjkod. */
+  /**
+   * Belopp i kronor, efter eventuell kampanjkod. För en prenumeration som börjar
+   * senare är det priset, inte de 0 kr som drogs i kassan.
+   */
   amount: number;
   /** När prenumerationen förnyas. Saknas för pass. */
   renewsAt: Date | null;
+  /** Prenumerationen börjar dra pengar först då, när nuvarande Pro tar slut. */
+  firstChargeAt: Date | null;
   passMonths: number | null;
 }
 
@@ -97,10 +115,15 @@ export async function completedPurchase(sessionId: string, customerId: string | 
     const def = priceDefs().find((p) => p.key === session.metadata?.priceKey);
     if (!def) return null;
     const sub = session.subscription && typeof session.subscription !== "string" ? session.subscription : null;
+    // Vi lägger aldrig in provperioder i priserna, så `trialing` betyder att
+    // prenumerationen väntar på att nuvarande Pro tar slut.
+    const deferred = sub?.status === "trialing" && sub.trial_end ? new Date(sub.trial_end * 1000) : null;
+    const unitAmount = sub?.items.data[0]?.price?.unit_amount;
     return {
       priceKey: def.key,
-      amount: (session.amount_total ?? 0) / 100,
+      amount: (deferred && unitAmount != null ? unitAmount : (session.amount_total ?? 0)) / 100,
       renewsAt: sub ? periodEnd(sub) : null,
+      firstChargeAt: deferred,
       passMonths: def.passMonths ?? null,
     };
   } catch (err) {
@@ -113,6 +136,102 @@ export async function completedPurchase(sessionId: string, customerId: string | 
 export async function createPortalUrl(customerId: string): Promise<string> {
   const session = await stripe().billingPortal.sessions.create({ customer: customerId, return_url: `${appUrl()}/pro` });
   return session.url;
+}
+
+// ---------- Spärrar mot dubbel betalning ----------
+//
+// Ingen ska betala två gånger för samma tid. Spärrarna ligger i lager:
+//
+// 1. Knapparna på /pro (`planButton()` i plan.ts) erbjuder bara köp som går ihop.
+// 2. Checkout-routen frågar Stripe direkt innan en kassa skapas
+//    (`liveSubscriptions()`). Databasen räcker inte: den uppdateras av webhooken,
+//    som kan komma sekunder efter köpet.
+// 3. En ny kassa stänger kundens äldre, öppna kassor (`createCheckoutUrl()`).
+// 4. Uppstår ändå en andra prenumeration avslutar webhooken den, betalar tillbaka
+//    och larmar (`stopDuplicate()`).
+
+/** Statusar där en prenumeration fortfarande kan dra pengar. */
+const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid"]);
+
+/** Kundens prenumerationer som fortfarande kan dra pengar, läst direkt ur Stripe. */
+export async function liveSubscriptions(customerId: string): Promise<Stripe.Subscription[]> {
+  const list = await stripe().subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+  return list.data.filter((s) => LIVE_STATUSES.has(s.status));
+}
+
+/** Uppsagd, men löper till periodens slut eller ett bestämt datum. */
+export const isEnding = (s: Stripe.Subscription) => s.cancel_at_period_end || s.cancel_at != null;
+
+/** Det som sparas i `stripeSubscriptionStatus`. Se `ENDING_STATUS`. */
+function storedStatus(s: Stripe.Subscription): string {
+  return LIVE_STATUSES.has(s.status) && isEnding(s) ? ENDING_STATUS : s.status;
+}
+
+/** Markeringen på en prenumeration som stoppats som dubblett. */
+const DUPLICATE_FLAG = "duplicate";
+
+/**
+ * Avslutar en prenumeration som tecknats medan kunden redan hade en, och betalar
+ * tillbaka det den dragit. Returnerar `null` om den inte är en dubblett.
+ *
+ * Den **äldsta** prenumerationen är den som gäller. Det gör beslutet detsamma
+ * oavsett i vilken ordning händelserna kommer: två händelser som behandlas
+ * samtidigt kan aldrig avsluta varandra.
+ *
+ * Dubbletten markeras i sin metadata innan den avslutas, så att händelserna den
+ * själv ger upphov till (`updated`, `deleted`) inte rör användarens plan.
+ */
+async function stopDuplicate(sub: Stripe.Subscription, customerId: string, email: string): Promise<string | null> {
+  const flagged = sub.metadata?.[DUPLICATE_FLAG] === "true";
+  if (!flagged) {
+    const older = (await liveSubscriptions(customerId)).filter(
+      (s) => s.id !== sub.id && (s.created < sub.created || (s.created === sub.created && s.id < sub.id)),
+    );
+    if (!older.length) return null;
+  }
+
+  if (!flagged) {
+    await stripe().subscriptions.update(sub.id, { metadata: { ...sub.metadata, [DUPLICATE_FLAG]: "true" } });
+  }
+  if (LIVE_STATUSES.has(sub.status) || sub.status === "incomplete") {
+    await stripe().subscriptions.cancel(sub.id).catch((err) => console.error("[stripe] avsluta dubblett:", err));
+  }
+  const refunded = await refundInvoice(sub.latest_invoice);
+
+  if (!flagged) {
+    await sendOpsAlert({
+      subject: "Dubbel prenumeration stoppad",
+      lines: [
+        `${email} fick en andra prenumeration (${sub.id}) medan en äldre fortfarande löpte.`,
+        refunded > 0
+          ? `Den nya är avslutad och ${refunded / 100} kr är återbetalt.`
+          : "Den nya är avslutad. Ingen betalning att återbetala hittades ännu – den återbetalas när fakturan betalas.",
+        "Kontrollera kunden i Stripe.",
+      ],
+    });
+  }
+  return `dubblett ${sub.id} stoppad för ${email}, återbetalt ${refunded / 100} kr`;
+}
+
+/** Betalar tillbaka allt som betalats på en faktura. Returnerar beloppet i öre. */
+async function refundInvoice(ref: string | Stripe.Invoice | null): Promise<number> {
+  const invoiceId = typeof ref === "string" ? ref : ref?.id;
+  if (!invoiceId) return 0;
+  let total = 0;
+  const payments = await stripe().invoicePayments.list({ invoice: invoiceId, status: "paid" });
+  for (const p of payments.data) {
+    const pi = p.payment.payment_intent;
+    const id = typeof pi === "string" ? pi : pi?.id;
+    if (!id) continue;
+    try {
+      const refund = await stripe().refunds.create({ payment_intent: id, reason: "duplicate" });
+      total += refund.amount;
+    } catch (err) {
+      // Redan återbetald, till exempel av en tidigare händelse för samma dubblett.
+      console.error("[stripe] återbetala dubblett:", err);
+    }
+  }
+  return total;
 }
 
 // ---------- Webhook ----------
@@ -204,6 +323,12 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
       const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
       const user = await userForCustomer(customerId);
       if (!user) return `subscription: okänd kund ${customerId}`;
+      // En dubblett får aldrig röra planen: den avslutas och betalas tillbaka.
+      if (sub.metadata?.[DUPLICATE_FLAG] === "true") return `dubblett ignorerad: ${sub.id}`;
+      if (event.type === "customer.subscription.created") {
+        const stopped = await stopDuplicate(sub, customerId, user.email);
+        if (stopped) return stopped;
+      }
       const activeStatuses = new Set(["active", "trialing", "past_due"]);
       const end = periodEnd(sub);
       const deleted = event.type === "customer.subscription.deleted";
@@ -215,7 +340,7 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
         where: { id: user.id },
         data: {
           stripeSubscriptionId: sub.id,
-          stripeSubscriptionStatus: event.type === "customer.subscription.deleted" ? "canceled" : sub.status,
+          stripeSubscriptionStatus: deleted ? "canceled" : storedStatus(sub),
           stripePriceId: sub.items.data[0]?.price?.id ?? null,
           ...(isActive
             ? { plan: "pro", planSource: "stripe", planExpiresAt: expires }
@@ -236,10 +361,14 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
       const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
       const user = await userForCustomer(customerId);
       if (!user) return "invoice.paid: okänd kund";
+      // Fakturan kan bli betald efter att dubbletten upptäckts, eller komma före
+      // `customer.subscription.created`. Båda fallen fångas här.
+      const stopped = await stopDuplicate(sub, customerId, user.email);
+      if (stopped) return stopped;
       await prisma.user.update({
         where: { id: user.id },
         // Samma sak vid förnyelse: ett pass ovanpå prenumerationen ska ligga kvar.
-        data: { plan: "pro", planSource: "stripe", planExpiresAt: laterOf(user.planExpiresAt, periodEnd(sub)), stripeSubscriptionStatus: sub.status },
+        data: { plan: "pro", planSource: "stripe", planExpiresAt: laterOf(user.planExpiresAt, periodEnd(sub)), stripeSubscriptionStatus: storedStatus(sub) },
       });
       return `förnyelse för ${user.email}`;
     }

@@ -24,9 +24,11 @@ export function PurchaseDialog({ purchase }: { purchase: CompletedPurchase }) {
   const titleId = useId();
   const features = t.raw("features.pro") as string[];
 
-  const detail = purchase.renewsAt
-    ? t("welcome.renews", { date: formatDate(purchase.renewsAt, locale) })
-    : t("welcome.pass", { months: purchase.passMonths ?? 3 });
+  const detail = purchase.firstChargeAt
+    ? t("welcome.deferred", { date: formatDate(purchase.firstChargeAt, locale) })
+    : purchase.renewsAt
+      ? t("welcome.renews", { date: formatDate(purchase.renewsAt, locale) })
+      : t("welcome.pass", { months: purchase.passMonths ?? 3 });
 
   function handleClose() {
     setOpen(false);

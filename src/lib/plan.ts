@@ -12,7 +12,7 @@ export function hasPro(u: PlanUser, now = new Date()): boolean {
 }
 
 export type PlanLabelKey = "admin" | "free" | "trial" | "pro";
-export type PlanDetailKey = "admin" | "lapsed" | "free" | "trial" | "renewing" | "until" | "indefinite";
+export type PlanDetailKey = "admin" | "lapsed" | "free" | "trial" | "renewing" | "ending" | "until" | "indefinite";
 
 /** Rå plandata utan text; etiketterna översätts via pro.plan.* i ordlistan. */
 export interface PlanState {
@@ -23,6 +23,8 @@ export interface PlanState {
   source: string | null;
   daysLeft: number | null;
   renewing: boolean;
+  /** Uppsagd till periodens slut. Kan återupptas i kundportalen. */
+  ending: boolean;
 }
 
 /**
@@ -37,20 +39,64 @@ export function isRenewing(u: Pick<PlanUser, "planSource" | "stripeSubscriptionS
   return u.planSource === "stripe" && (u.stripeSubscriptionStatus === "active" || u.stripeSubscriptionStatus === "trialing");
 }
 
+/**
+ * Status som webhooken sparar för en prenumeration som är uppsagd men fortfarande
+ * löper till periodens slut. Stripe säger själv `active` om den, och då stod det
+ * "Förnyas automatiskt" hos den som just sagt upp.
+ */
+export const ENDING_STATUS = "canceling";
+
+/**
+ * Stripe godtar bara en provperiod som slutar minst 48 timmar fram. En timmes
+ * marginal för tiden mellan att kassan skapas och att den skickas.
+ */
+const MIN_DEFER_MS = 49 * 3_600_000;
+
+
+/**
+ * När en ny prenumeration ska börja dra pengar, om inte direkt.
+ *
+ * Den som redan har Pro med ett slutdatum – provperiod, pass eller tid från en
+ * admin – ska inte betala för samma dagar två gånger. Förut började
+ * prenumerationen när kassan var klar: den som uppgraderade dag 3 av provperioden
+ * förlorade elva gratisdagar, och den som hade ett pass till mars betalade
+ * månadsavgift ovanpå det.
+ *
+ * Prenumerationen tecknas därför direkt men börjar dras när nuvarande Pro tar
+ * slut. Kassan gör det med `trial_end`, och Stripe kallar perioden fram till dess
+ * för provperiod. Det går inte att byta ord på, så /pro förklarar det i stället.
+ *
+ * Med mindre än två dygn kvar flyttas starten till två dygn fram, eftersom Stripe
+ * inte godtar något kortare. Det ger ett par gratisdagar i stället för ett par
+ * dagar betalda två gånger.
+ *
+ * `null` betyder att prenumerationen börjar direkt: utan Pro, eller med Pro utan
+ * slutdatum. Med en prenumeration som redan finns går köpknappen till
+ * kundportalen och inte hit (se checkout-routen).
+ */
+export function subscriptionStartsAt(u: PlanUser, now = new Date()): Date | null {
+  if (u.role === "admin" || !u.planExpiresAt || !hasPro(u, now) || isRenewing(u)) return null;
+  const earliest = now.getTime() + MIN_DEFER_MS;
+  return u.planExpiresAt.getTime() > earliest ? u.planExpiresAt : new Date(earliest);
+}
+
 export function planState(u: PlanUser, now = new Date()): PlanState {
   const active = hasPro(u, now);
   const expiresAt = u.planExpiresAt ?? null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 86_400_000)) : null;
   const renewing = isRenewing(u);
+  const ending = u.planSource === "stripe" && u.stripeSubscriptionStatus === ENDING_STATUS;
+  const base = { renewing: false, ending: false };
 
-  if (u.role === "admin") return { active: true, labelKey: "admin", detailKey: "admin", expiresAt: null, source: "admin", daysLeft: null, renewing: false };
+  if (u.role === "admin") return { ...base, active: true, labelKey: "admin", detailKey: "admin", expiresAt: null, source: "admin", daysLeft: null };
   if (!active) {
     const lapsed = u.plan === "pro" && expiresAt && expiresAt <= now;
-    return { active: false, labelKey: "free", detailKey: lapsed ? "lapsed" : "free", expiresAt, source: u.planSource, daysLeft: null, renewing: false };
+    return { ...base, active: false, labelKey: "free", detailKey: lapsed ? "lapsed" : "free", expiresAt, source: u.planSource, daysLeft: null };
   }
-  if (u.planSource === "trial") return { active: true, labelKey: "trial", detailKey: "trial", expiresAt, source: "trial", daysLeft, renewing: false };
-  if (renewing) return { active: true, labelKey: "pro", detailKey: "renewing", expiresAt, source: "stripe", daysLeft, renewing: true };
-  return { active: true, labelKey: "pro", detailKey: expiresAt ? "until" : "indefinite", expiresAt, source: u.planSource, daysLeft, renewing: false };
+  if (u.planSource === "trial") return { ...base, active: true, labelKey: "trial", detailKey: "trial", expiresAt, source: "trial", daysLeft };
+  if (renewing) return { ...base, active: true, labelKey: "pro", detailKey: "renewing", expiresAt, source: "stripe", daysLeft, renewing: true };
+  if (ending) return { ...base, active: true, labelKey: "pro", detailKey: "ending", expiresAt, source: "stripe", daysLeft, ending: true };
+  return { ...base, active: true, labelKey: "pro", detailKey: expiresAt ? "until" : "indefinite", expiresAt, source: u.planSource, daysLeft };
 }
 
 export interface PlanInfo extends PlanState {
@@ -78,7 +124,7 @@ export interface PlanPrice {
   mode: "subscription" | "payment";
 }
 
-export type PlanButtonKey = "choose" | "renew" | "upgrade" | "extend" | "switch" | "current" | "included";
+export type PlanButtonKey = "choose" | "renew" | "upgrade" | "extend" | "switch" | "resume" | "current" | "included";
 
 /**
  * Vad köpknappen ska heta, utifrån vad den faktiskt gör för just den här
@@ -106,10 +152,20 @@ export function planButton(state: PlanState, price: PlanPrice, currentPriceId: s
 
   // Löpande prenumeration. Den man redan betalar för går inte att köpa igen, och
   // den andra tecknas inte heller – ett planbyte görs i kundportalen, dit knappen
-  // leder (se checkout-routen). Passet däremot lägger sina tre månader ovanpå.
+  // leder (se checkout-routen). Ett pass går inte heller: prenumerationen fortsätter
+  // dra pengar under passets månader, så samma tid hade betalats två gånger.
   if (state.renewing) {
+    if (price.mode === "payment") return { key: "included", disabled: true };
     if (price.id && price.id === currentPriceId) return { key: "current", disabled: true };
-    return { key: price.mode === "payment" ? "extend" : "switch", disabled: false };
+    return { key: "switch", disabled: false };
+  }
+
+  // Uppsagd till periodens slut. En ny prenumeration hade dragit pengar för dagar
+  // som redan är betalda – den gamla återupptas i stället, i kundportalen. Ett pass
+  // går bra: det läggs efter periodens slut.
+  if (state.ending) {
+    if (price.mode === "payment") return { key: "extend", disabled: false };
+    return { key: price.id && price.id === currentPriceId ? "resume" : "switch", disabled: false };
   }
 
   // Aktiv Pro som inte förnyas, alltså ett pass. Ett nytt pass lägger sin tid

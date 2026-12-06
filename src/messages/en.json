@@ -565,12 +565,14 @@
       "error": "Something went wrong with the payment. Try again or contact us.",
       "unconfigured": "Payments are not enabled in this environment yet.",
       "required": "Watches are a Pro feature. Pick a plan below to continue.",
+      "subscribed": "You already have a subscription that renews, and a pass on top would pay for the same months twice. Cancel the subscription under “Manage billing” first and the pass is added after it.",
       "nocustomer": "You have no purchase to manage yet."
     },
     "welcome": {
       "title": "Welcome to Pro!",
       "lead": "Thank you for your purchase. We'll let you know as soon as a new rental matches what you're looking for.",
       "renews": "Renews automatically {date}. Cancel any time under “Manage billing”.",
+      "deferred": "The first charge is on {date}, when your current Pro ends. Cancel any time under “Manage billing”.",
       "pass": "Adds {months} months of Pro. The pass is a one-off payment and does not renew.",
       "nowIncluded": "What's included now",
       "close": "Close",
@@ -578,6 +580,8 @@
     },
     "yourPlan": "Your plan:",
     "manage": "Manage billing",
+    "startsLater": "Starts when your current Pro ends on {date}. Nothing is charged before then.",
+    "passWithSubscription": "Already included in your subscription. Prefer a pass? Cancel the subscription under “Manage billing” and the pass is added after it.",
     "popular": "Most popular",
     "button": {
       "choose": "Choose",
@@ -585,6 +589,7 @@
       "upgrade": "Upgrade",
       "extend": "Extend",
       "switch": "Switch plan",
+      "resume": "Resume",
       "current": "Your plan",
       "included": "Included"
     },
@@ -635,6 +640,7 @@
         "free": "Browse, filter and see your odds. Watches require Pro.",
         "trial": "The trial runs for {days} more {days, plural, =1 {day} other {days}}.",
         "renewing": "Renews automatically {date}.",
+        "ending": "Cancelled. Pro is valid until {date}.",
         "until": "Valid until {date}.",
         "indefinite": "Valid indefinitely."
       }

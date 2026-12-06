@@ -565,12 +565,14 @@
       "error": "Något gick fel med betalningen. Försök igen eller kontakta oss.",
       "unconfigured": "Betalningar är inte aktiverade i den här miljön än.",
       "required": "Bevakningar är en Pro-funktion. Välj en plan nedan för att fortsätta.",
+      "subscribed": "Du har redan en prenumeration som förnyas, och ett pass ovanpå hade betalat samma månader två gånger. Säg upp prenumerationen under “Hantera betalning” först, så läggs passet efter den.",
       "nocustomer": "Du har inget köp att hantera än."
     },
     "welcome": {
       "title": "Välkommen till Pro!",
       "lead": "Tack för ditt köp. Nu hör vi av oss så fort en ny hyresrätt matchar det du letar efter.",
       "renews": "Förnyas automatiskt {date}. Säg upp när du vill under “Hantera betalning”.",
+      "deferred": "Första dragningen sker {date}, när din nuvarande Pro tar slut. Säg upp när du vill under “Hantera betalning”.",
       "pass": "Lägger till {months} månaders Pro. Passet är en engångsbetalning och förnyas inte.",
       "nowIncluded": "Det här ingår nu",
       "close": "Stäng",
@@ -578,6 +580,8 @@
     },
     "yourPlan": "Din plan:",
     "manage": "Hantera betalning",
+    "startsLater": "Börjar när din nuvarande Pro tar slut {date}. Inget dras innan dess.",
+    "passWithSubscription": "Ingår redan i din prenumeration. Vill du hellre ha ett pass? Säg upp prenumerationen under “Hantera betalning”, så läggs passet efter den.",
     "popular": "Populärast",
     "button": {
       "choose": "Välj",
@@ -585,6 +589,7 @@
       "upgrade": "Uppgradera",
       "extend": "Förläng",
       "switch": "Byt plan",
+      "resume": "Återuppta",
       "current": "Din plan",
       "included": "Ingår"
     },
@@ -635,6 +640,7 @@
         "free": "Bläddra, filtrera och se din chans. Bevakningar kräver Pro.",
         "trial": "Provperioden gäller {days} {days, plural, =1 {dag} other {dagar}} till.",
         "renewing": "Förnyas automatiskt {date}.",
+        "ending": "Uppsagd. Pro gäller till {date}.",
         "until": "Gäller till {date}.",
         "indefinite": "Gäller tills vidare."
       }

@@ -226,6 +226,30 @@ Att strypa det utloggade läget är ett medvetet val. Lätta inte på det utan a
 att öppna utan konto – Lägenheter och Om oss. Pro, Konto, Bevakningar och Kontakt
 skickar en utloggad till inloggningen och hade bara varit en omväg dit.
 
+### Betalning (Stripe)
+
+Pro säljs som månad, år eller 3-månaderspass (`src/lib/stripe.ts`). Webhooken är det
+enda som ger eller tar Pro; tacket efter köp (`purchase-dialog.tsx`) läser köpet ur
+Stripe men ändrar ingenting.
+
+**Ingen ska betala två gånger för samma tid.** Spärrarna ligger i lager, ta inte bort
+någon av dem för att en annan "redan täcker":
+
+- Knapparna på `/pro` erbjuder bara köp som går ihop (`planButton()`): inget pass medan
+  en prenumeration förnyas, och en uppsagd prenumeration *återupptas* i stället för
+  att en ny tecknas.
+- Checkout-routen frågar **Stripe**, inte databasen, om kunden redan har en
+  prenumeration (`liveSubscriptions()`). Databasen ligger efter tills webhooken kommit.
+- En ny kassa stänger kundens äldre öppna kassor (två flikar, dubbelklick).
+- Uppstår ändå en andra prenumeration avslutar webhooken den yngre, betalar tillbaka
+  och larmar (`stopDuplicate()`).
+- Har användaren redan Pro till ett datum (provperiod, pass, admin) börjar en ny
+  prenumeration dra pengar först då, via `trial_end` (`subscriptionStartsAt()`). Stripe
+  kallar det provperiod; `/pro` förklarar det under knappen.
+- En prenumeration som avbryts **omedelbart** i Stripe tar Pro med sig direkt
+  (`endOfDeleted()`). Uppsagd till periodens slut sparas som `canceling` och visas
+  som uppsagd, inte som "förnyas automatiskt".
+
 `src/proxy.ts` gör en optimistisk cookie-koll för att slippa rendera skyddade sidor i
 onödan. Den är **inte** säkerheten. Riktig kontroll sker i server components via
 `requireSession()`, och Pro-kontroll via `requirePro()` i server actions.

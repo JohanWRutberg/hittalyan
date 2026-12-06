@@ -4,7 +4,7 @@ import { Check, Crown, Sparkles } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
-import { describePlan, planButton, planState } from "@/lib/plan";
+import { describePlan, planButton, planState, subscriptionStartsAt } from "@/lib/plan";
 import { completedPurchase, priceDefs, stripeConfigured } from "@/lib/stripe";
 import { formatDate } from "@/lib/format";
 import { FadeIn } from "@/components/motion";
@@ -22,6 +22,7 @@ const STATUS_CLS: Record<string, string> = {
   error: "border-danger-line bg-danger-soft text-danger",
   unconfigured: "border-warn-line bg-warn-soft text-warn",
   required: "border-warn-line bg-warn-soft text-warn",
+  subscribed: "border-warn-line bg-warn-soft text-warn",
   nocustomer: "border-line bg-surface text-muted",
 };
 
@@ -39,6 +40,9 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
     sp.status === "success" && typeof sp.session_id === "string" ? await completedPurchase(sp.session_id, user.stripeCustomerId) : null;
   const statusKey = typeof sp.status === "string" && sp.status in STATUS_CLS && !purchase ? sp.status : null;
   const canManage = user.stripeCustomerId && stripeConfigured();
+  // Har man Pro till ett datum börjar en ny prenumeration dras först då. Stripes
+  // kassa kallar tiden fram till dess för provperiod, så det sägs här i förväg.
+  const startsAt = subscriptionStartsAt(user);
   const proFeatures = t.raw("features.pro") as string[];
   const freeFeatures = t.raw("features.free") as string[];
 
@@ -96,6 +100,12 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
                   {t(`button.${button.key}`)}
                 </button>
               </form>
+              {/* Det som inte syns på knappen: när en ny prenumeration börjar dra
+                  pengar, och varför passet inte går att köpa just nu. */}
+              {startsAt && p.mode === "subscription" && (button.key === "choose" || button.key === "upgrade") && (
+                <p className="mt-2 text-center text-xs text-muted">{t("startsLater", { date: formatDate(startsAt, locale) })}</p>
+              )}
+              {info.renewing && p.mode === "payment" && <p className="mt-2 text-center text-xs text-muted">{t("passWithSubscription")}</p>}
             </FadeIn>
           );
         })}

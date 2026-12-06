@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
-import { ENDING_STATUS, subscriptionStartsAt, type PlanUser } from "@/lib/plan";
+import { ENDING_STATUS, passEndsAt, subscriptionStartsAt, type PlanUser } from "@/lib/plan";
 import { sendOpsAlert } from "@/lib/notify";
 
 /**
@@ -303,9 +303,7 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
         const def = priceDefs().find((p) => p.key === session.metadata?.priceKey) ?? priceDefs().find((p) => p.mode === "payment");
         const months = def?.passMonths ?? 3;
         // Förläng från nuvarande slutdatum om Pro redan gäller, annars från nu
-        const base = user.plan === "pro" && user.planExpiresAt && user.planExpiresAt > new Date() ? user.planExpiresAt : new Date();
-        const expires = new Date(base);
-        expires.setMonth(expires.getMonth() + months);
+        const expires = passEndsAt(user, months);
         await prisma.user.update({
           where: { id: user.id },
           data: { plan: "pro", planSource: "stripe", planExpiresAt: expires, stripeCustomerId: customerId ?? user.stripeCustomerId, stripePriceId: def?.id ?? null },

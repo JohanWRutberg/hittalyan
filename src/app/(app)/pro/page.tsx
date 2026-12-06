@@ -4,7 +4,7 @@ import { Check, Crown, Sparkles } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
-import { describePlan, planButton, planState, subscriptionStartsAt } from "@/lib/plan";
+import { describePlan, passEndsAt, planButton, planState, subscriptionStartsAt } from "@/lib/plan";
 import { completedPurchase, priceDefs, stripeConfigured } from "@/lib/stripe";
 import { formatDate } from "@/lib/format";
 import { FadeIn } from "@/components/motion";
@@ -106,6 +106,9 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
                 <p className="mt-2 text-center text-xs text-muted">{t("startsLater", { date: formatDate(startsAt, locale) })}</p>
               )}
               {info.renewing && p.mode === "payment" && <p className="mt-2 text-center text-xs text-muted">{t("passWithSubscription")}</p>}
+              {button.key === "extend" && p.passMonths && (
+                <p className="mt-2 text-center text-xs text-muted">{t("passExtends", { date: formatDate(passEndsAt(user, p.passMonths), locale) })}</p>
+              )}
             </FadeIn>
           );
         })}

@@ -581,6 +581,7 @@
     "yourPlan": "Your plan:",
     "manage": "Manage billing",
     "startsLater": "Starts when your current Pro ends on {date}. Nothing is charged before then.",
+    "passExtends": "Added after your current Pro. Valid until {date}.",
     "passWithSubscription": "Already included in your subscription. Prefer a pass? Cancel the subscription under “Manage billing” and the pass is added after it.",
     "popular": "Most popular",
     "button": {

@@ -80,6 +80,20 @@ export function subscriptionStartsAt(u: PlanUser, now = new Date()): Date | null
   return u.planExpiresAt.getTime() > earliest ? u.planExpiresAt : new Date(earliest);
 }
 
+/**
+ * När Pro tar slut om användaren köper ett pass nu. Passet läggs efter nuvarande
+ * Pro om den gäller, annars räknas det från i dag.
+ *
+ * Webhooken sätter slutdatumet med den här, och /pro visar samma datum under
+ * passknappen. Två uträkningar hade kunnat lova ett datum och ge ett annat.
+ */
+export function passEndsAt(u: Pick<PlanUser, "plan" | "planExpiresAt">, months: number, now = new Date()): Date {
+  const base = u.plan === "pro" && u.planExpiresAt && u.planExpiresAt > now ? u.planExpiresAt : now;
+  const expires = new Date(base);
+  expires.setMonth(expires.getMonth() + months);
+  return expires;
+}
+
 export function planState(u: PlanUser, now = new Date()): PlanState {
   const active = hasPro(u, now);
   const expiresAt = u.planExpiresAt ?? null;

@@ -43,6 +43,9 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
   // Har man Pro till ett datum börjar en ny prenumeration dras först då. Stripes
   // kassa kallar tiden fram till dess för provperiod, så det sägs här i förväg.
   const startsAt = subscriptionStartsAt(user);
+  // Raderna under knapparna är smala. Hårda mellanslag håller ihop datumet, annars
+  // bröts det mitt i ("6 / apr. 2027").
+  const hintDate = (d: Date) => formatDate(d, locale).replace(/ /g, "\u00a0");
   const proFeatures = t.raw("features.pro") as string[];
   const freeFeatures = t.raw("features.free") as string[];
 
@@ -103,11 +106,11 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
               {/* Det som inte syns på knappen: när en ny prenumeration börjar dra
                   pengar, och varför passet inte går att köpa just nu. */}
               {startsAt && p.mode === "subscription" && (button.key === "choose" || button.key === "upgrade") && (
-                <p className="mt-2 text-center text-xs text-muted">{t("startsLater", { date: formatDate(startsAt, locale) })}</p>
+                <p className="mt-2 text-center text-xs text-muted">{t("startsLater", { date: hintDate(startsAt) })}</p>
               )}
               {info.renewing && p.mode === "payment" && <p className="mt-2 text-center text-xs text-muted">{t("passWithSubscription")}</p>}
               {button.key === "extend" && p.passMonths && (
-                <p className="mt-2 text-center text-xs text-muted">{t("passExtends", { date: formatDate(passEndsAt(user, p.passMonths), locale) })}</p>
+                <p className="mt-2 text-center text-xs text-muted">{t("passExtends", { date: hintDate(passEndsAt(user, p.passMonths)) })}</p>
               )}
             </FadeIn>
           );

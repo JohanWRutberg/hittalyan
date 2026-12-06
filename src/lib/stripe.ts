@@ -140,6 +140,26 @@ function laterOf(a: Date | null, b: Date | null): Date | null {
   return a > b ? a : b;
 }
 
+/**
+ * När Pro tar slut för en prenumeration som är avslutad.
+ *
+ * Sägs den upp i kundportalen avslutas den vid periodens slut, och då är
+ * `ended_at` just det datumet. Men en prenumeration kan också avbrytas
+ * **omedelbart** i Stripe, oftast tillsammans med en återbetalning, och då
+ * ligger periodens slut kvar oförändrat. Förut räknades Pro till periodens
+ * slut ändå – ett avbrutet och återbetalt köp gav en månad Pro gratis.
+ *
+ * Det som gäller är därför `ended_at`. Undantaget är tid som räcker längre än
+ * prenumerationens period: den kommer från ett pass eller från en admin och är
+ * betald eller given för sig.
+ */
+function endOfDeleted(sub: Stripe.Subscription, end: Date | null, current: Date | null): Date {
+  const endedAt = sub.ended_at ? new Date(sub.ended_at * 1000) : new Date();
+  // En minuts marginal: utan pass är `current` samma tidpunkt som `end`.
+  const beyondPeriod = current && (!end || current.getTime() > end.getTime() + 60_000);
+  return beyondPeriod && current > endedAt ? current : endedAt;
+}
+
 async function userForCustomer(customerId: string) {
   return prisma.user.findUnique({ where: { stripeCustomerId: customerId } });
 }
@@ -186,10 +206,11 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
       if (!user) return `subscription: okänd kund ${customerId}`;
       const activeStatuses = new Set(["active", "trialing", "past_due"]);
       const end = periodEnd(sub);
-      const isActive = activeStatuses.has(sub.status) && event.type !== "customer.subscription.deleted";
+      const deleted = event.type === "customer.subscription.deleted";
+      const isActive = activeStatuses.has(sub.status) && !deleted;
       // Har användaren ett pass som räcker längre än prenumerationsperioden är det
       // passet som gäller – den tiden är redan betald.
-      const expires = laterOf(user.planExpiresAt, end);
+      const expires = deleted ? endOfDeleted(sub, end, user.planExpiresAt) : laterOf(user.planExpiresAt, end);
       await prisma.user.update({
         where: { id: user.id },
         data: {

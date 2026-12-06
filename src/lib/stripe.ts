@@ -53,7 +53,9 @@ export async function createCheckoutUrl(user: { id: string; email: string; name:
     customer,
     client_reference_id: user.id,
     line_items: [{ price: def.id, quantity: 1 }],
-    success_url: `${appUrl()}/pro?status=success`,
+    // Stripe fyller i `{CHECKOUT_SESSION_ID}` själv. Med den kan /pro visa vad som
+    // köptes direkt, utan att vänta på webhooken (se `completedPurchase`).
+    success_url: `${appUrl()}/pro?status=success&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl()}/pro?status=cancel`,
     locale: user.locale === "en" ? "en" : "sv",
     allow_promotion_codes: true,
@@ -62,6 +64,50 @@ export async function createCheckoutUrl(user: { id: string; email: string; name:
   });
   if (!session.url) throw new Error("Stripe gav ingen checkout-URL");
   return session.url;
+}
+
+/** Det tackmodalen på /pro visar om ett genomfört köp. */
+export interface CompletedPurchase {
+  priceKey: PriceKey;
+  /** Betalt belopp i kronor, efter eventuell kampanjkod. */
+  amount: number;
+  /** När prenumerationen förnyas. Saknas för pass. */
+  renewsAt: Date | null;
+  passMonths: number | null;
+}
+
+/**
+ * Läser ett genomfört köp direkt hos Stripe, för tacket när användaren kommer
+ * tillbaka från kassan.
+ *
+ * Webhooken är det som ger Pro, men den kan komma några sekunder efter att
+ * användaren redan står på /pro. Att läsa sessionen här gör att tacket alltid
+ * kan säga vad som köptes. Den **ändrar ingenting** i databasen: det hade gett
+ * två vägar som båda förlänger ett pass, och bara webhooken är idempotent.
+ *
+ * Session-id:t kommer från adressen och går alltså att byta ut. Därför måste
+ * sessionen tillhöra användarens egen Stripe-kund, annars visas ingenting.
+ */
+export async function completedPurchase(sessionId: string, customerId: string | null): Promise<CompletedPurchase | null> {
+  if (!customerId || !sessionId.startsWith("cs_") || !stripeConfigured()) return null;
+  try {
+    const session = await stripe().checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+    const owner = typeof session.customer === "string" ? session.customer : session.customer?.id;
+    if (owner !== customerId || session.status !== "complete") return null;
+    const def = priceDefs().find((p) => p.key === session.metadata?.priceKey);
+    if (!def) return null;
+    const sub = session.subscription && typeof session.subscription !== "string" ? session.subscription : null;
+    return {
+      priceKey: def.key,
+      amount: (session.amount_total ?? 0) / 100,
+      renewsAt: sub ? periodEnd(sub) : null,
+      passMonths: def.passMonths ?? null,
+    };
+  } catch (err) {
+    // Tacket är en bonus. Går Stripe inte att nå visas den vanliga raden i stället.
+    console.error("[stripe] läsa köp:", err);
+    return null;
+  }
 }
 
 export async function createPortalUrl(customerId: string): Promise<string> {

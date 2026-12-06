@@ -5,9 +5,10 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { describePlan, planButton, planState } from "@/lib/plan";
-import { priceDefs, stripeConfigured } from "@/lib/stripe";
+import { completedPurchase, priceDefs, stripeConfigured } from "@/lib/stripe";
 import { formatDate } from "@/lib/format";
 import { FadeIn } from "@/components/motion";
+import { PurchaseDialog } from "@/components/purchase-dialog";
 import type { Locale } from "@/i18n/config";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,7 +33,11 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id } });
   const info = describePlan(planState(user), (k, v) => t(k, v), (d) => formatDate(d, locale));
   const prices = priceDefs();
-  const statusKey = typeof sp.status === "string" && sp.status in STATUS_CLS ? sp.status : null;
+  // Tillbaka från kassan: tacket visar köpet, läst direkt ur Stripe. Går det inte
+  // att läsa blir det den vanliga raden i stället.
+  const purchase =
+    sp.status === "success" && typeof sp.session_id === "string" ? await completedPurchase(sp.session_id, user.stripeCustomerId) : null;
+  const statusKey = typeof sp.status === "string" && sp.status in STATUS_CLS && !purchase ? sp.status : null;
   const canManage = user.stripeCustomerId && stripeConfigured();
   const proFeatures = t.raw("features.pro") as string[];
   const freeFeatures = t.raw("features.free") as string[];
@@ -44,6 +49,7 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
         <p className="mt-1 text-sm text-muted">{t("lead")}</p>
       </div>
 
+      {purchase && <PurchaseDialog purchase={purchase} />}
       {statusKey && <FadeIn className={`rounded-2xl border px-4 py-3 text-sm ${STATUS_CLS[statusKey]}`}>{t(`status.${statusKey}`)}</FadeIn>}
 
       <FadeIn className={`card flex flex-wrap items-center justify-between gap-4 p-5 ${info.active ? "border-accent-line" : ""}`}>

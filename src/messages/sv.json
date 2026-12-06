@@ -567,6 +567,15 @@
       "required": "Bevakningar är en Pro-funktion. Välj en plan nedan för att fortsätta.",
       "nocustomer": "Du har inget köp att hantera än."
     },
+    "welcome": {
+      "title": "Välkommen till Pro!",
+      "lead": "Tack för ditt köp. Nu hör vi av oss så fort en ny hyresrätt matchar det du letar efter.",
+      "renews": "Förnyas automatiskt {date}. Säg upp när du vill under “Hantera betalning”.",
+      "pass": "Lägger till {months} månaders Pro. Passet är en engångsbetalning och förnyas inte.",
+      "nowIncluded": "Det här ingår nu",
+      "close": "Stäng",
+      "cta": "Skapa en bevakning"
+    },
     "yourPlan": "Din plan:",
     "manage": "Hantera betalning",
     "popular": "Populärast",

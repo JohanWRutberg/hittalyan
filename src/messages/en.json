@@ -567,6 +567,15 @@
       "required": "Watches are a Pro feature. Pick a plan below to continue.",
       "nocustomer": "You have no purchase to manage yet."
     },
+    "welcome": {
+      "title": "Welcome to Pro!",
+      "lead": "Thank you for your purchase. We'll let you know as soon as a new rental matches what you're looking for.",
+      "renews": "Renews automatically {date}. Cancel any time under “Manage billing”.",
+      "pass": "Adds {months} months of Pro. The pass is a one-off payment and does not renew.",
+      "nowIncluded": "What's included now",
+      "close": "Close",
+      "cta": "Create a watch"
+    },
     "yourPlan": "Your plan:",
     "manage": "Manage billing",
     "popular": "Most popular",

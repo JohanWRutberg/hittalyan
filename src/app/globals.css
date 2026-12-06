@@ -250,25 +250,25 @@ input[type="radio"]:not(:disabled),
   }
 }
 
-/* Bekräftelsedialogen (confirm-dialog.tsx) glider upp en aning ur bakgrunden. */
-@keyframes confirm-dialog-in {
+/* Modalerna (modal-dialog.tsx) glider upp en aning ur bakgrunden. */
+@keyframes modal-dialog-in {
   from {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
   }
 }
-.confirm-dialog {
-  animation: confirm-dialog-in 180ms ease-out;
+.modal-dialog {
+  animation: modal-dialog-in 180ms ease-out;
 }
-.confirm-dialog::backdrop {
+.modal-dialog::backdrop {
   background: rgb(2 6 23 / 0.55);
   animation: lightbox-in 180ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   [role="dialog"],
-  .confirm-dialog,
-  .confirm-dialog::backdrop {
+  .modal-dialog,
+  .modal-dialog::backdrop {
     animation: none !important;
   }
 }

@@ -6,8 +6,9 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { TRIAL_DAYS } from "@/lib/plan";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/i18n/config";
-import { DEFAULT_MARKET, MARKET_COOKIE, isMarket } from "@/lib/markets";
-import { sendOtpEmail } from "@/lib/notify";
+import { DEFAULT_MARKET, MARKET_COOKIE, isMarket, marketInfo } from "@/lib/markets";
+import { sendOtpEmail, sendOwnerNotice } from "@/lib/notify";
+import { formatDate } from "@/lib/format";
 
 /** E-postadresser (kommaseparerade i ADMIN_EMAILS) som automatiskt blir admin. */
 export function adminEmails(): string[] {
@@ -93,6 +94,18 @@ export const auth = betterAuth({
               ? { plan: "pro", planSource: "trial", planExpiresAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000) }
               : {};
           return { data: { ...user, locale, market, role: isAdmin ? "admin" : "user", ...trial } };
+        },
+        // Ett mail till ägaren om varje nytt konto (kontaktadressen).
+        after: async (user) => {
+          const market = isMarket(user.market) ? marketInfo(user.market).name : "–";
+          const trialEnds = user.planExpiresAt instanceof Date ? user.planExpiresAt : null;
+          const total = await prisma.user.count().catch(() => null);
+          await sendOwnerNotice(`Nytt konto: ${user.email}`, [
+            `${user.name || "Utan namn"} (${user.email}) har skapat ett konto.`,
+            `Kö: ${market} · Språk: ${typeof user.locale === "string" ? user.locale : "–"}`,
+            trialEnds ? `Provperiod med Pro till ${formatDate(trialEnds)}.` : "Ingen provperiod.",
+            ...(total ? [`Det är konto nummer ${total}.`] : []),
+          ]);
         },
       },
     },

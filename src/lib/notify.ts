@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { Resend } from "resend";
+import { after } from "next/server";
 import type { Listing, PushSubscription as PushSub, Watch } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatDate, formatKr, formatRum, formatVaning, formatYta } from "@/lib/format";
@@ -255,22 +256,55 @@ export async function sendContactEmail(opts: {
  */
 export const ALERT_EMAIL = process.env.ALERT_EMAIL ?? CONTACT_EMAIL;
 
+/** Enkelt mail till den som sköter tjänsten: rubrik, rader och en länk. */
+function ownerHtml(subject: string, lines: string[], link?: { href: string; label: string }) {
+  return `<!doctype html>
+<html lang="sv"><body style="margin:0;background:#f4f8fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
+  <div style="max-width:600px;margin:0 auto;padding:32px 16px">
+    <div style="background:#fff;border-radius:16px;padding:24px;box-shadow:0 1px 3px rgba(15,23,42,.08)">
+      <h1 style="margin:0 0 16px;font-size:19px">${escapeHtml(subject)}</h1>
+      ${lines.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${escapeHtml(l)}</p>`).join("")}
+      ${link ? `<p style="margin:16px 0 0"><a href="${escapeHtml(link.href)}" style="color:#157e6c;font-weight:600">${escapeHtml(link.label)}</a></p>` : ""}
+    </div>
+  </div>
+</body></html>`;
+}
+
 /**
  * Ett driftlarm till den som sköter tjänsten. Svenska och ljust läge rakt av: det
  * här läses av en person, inte av användarna.
  */
 export async function sendOpsAlert(opts: { subject: string; lines: string[]; link?: string }): Promise<DeliveryResult> {
-  const html = `<!doctype html>
-<html lang="sv"><body style="margin:0;background:#f4f8fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
-  <div style="max-width:600px;margin:0 auto;padding:32px 16px">
-    <div style="background:#fff;border-radius:16px;padding:24px;box-shadow:0 1px 3px rgba(15,23,42,.08)">
-      <h1 style="margin:0 0 16px;font-size:19px">${escapeHtml(opts.subject)}</h1>
-      ${opts.lines.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${escapeHtml(l)}</p>`).join("")}
-      ${opts.link ? `<p style="margin:16px 0 0"><a href="${escapeHtml(opts.link)}" style="color:#157e6c;font-weight:600">Öppna adminportalen</a></p>` : ""}
-    </div>
-  </div>
-</body></html>`;
+  const html = ownerHtml(opts.subject, opts.lines, opts.link ? { href: opts.link, label: "Öppna adminportalen" } : undefined);
   return sendMail({ to: ALERT_EMAIL, subject: `[Hitta Lyan] ${opts.subject}`, html, preview: opts.lines.join("\n") });
+}
+
+// ---------- Händelser för ägaren ----------
+
+/**
+ * Ett kort mail till kontaktadressen när något händer som ägaren vill känna till:
+ * ett nytt konto eller ett köp. Det är inget larm, så det går inte till
+ * `ALERT_EMAIL`.
+ *
+ * Kastar aldrig och returnerar ingenting att agera på. Ett mail som inte går fram
+ * får aldrig stoppa en registrering eller få Stripe att skicka om en betalning.
+ */
+export async function sendOwnerNotice(subject: string, lines: string[]): Promise<void> {
+  const send = async () => {
+    try {
+      const html = ownerHtml(subject, lines, { href: `${appUrl}/admin`, label: "Öppna adminportalen" });
+      await sendMail({ to: CONTACT_EMAIL, subject: `[Hitta Lyan] ${subject}`, html, preview: lines.join("\n") });
+    } catch (err) {
+      console.error("[mail] ägarmail:", (err as Error).message);
+    }
+  };
+  // Skickas efter svaret, så att den som registrerar sig inte väntar på Resend.
+  // Utanför en request finns inget "efter", och då skickas det direkt.
+  try {
+    after(send);
+  } catch {
+    await send();
+  }
 }
 
 // ---------- Engångskoder (glömt lösenord, byte av e-post) ----------

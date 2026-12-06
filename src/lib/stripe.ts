@@ -1,8 +1,8 @@
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { ENDING_STATUS, passEndsAt, subscriptionStartsAt, type PlanUser } from "@/lib/plan";
-import { sendOpsAlert } from "@/lib/notify";
-import { formatDate } from "@/lib/format";
+import { sendOpsAlert, sendOwnerNotice } from "@/lib/notify";
+import { formatDate, formatKr } from "@/lib/format";
 import { localeOf, translatorFor } from "@/i18n/messages";
 
 /**
@@ -391,6 +391,18 @@ export async function applyStripeEvent(event: Stripe.Event): Promise<string> {
 /** Statusar som sparas för en prenumeration som fortfarande gäller. */
 const STORED_LIVE = new Set([...LIVE_STATUSES, ENDING_STATUS]);
 
+/**
+ * Mail till ägaren om ett köp. Bara vid kassan: förnyelser och planbyten i
+ * kundportalen ger inget mail, annars kommer ett varje månad per prenumerant.
+ */
+async function purchaseNotice(session: Stripe.Checkout.Session, email: string, priceKey: string, detail: string) {
+  const key = priceDefs().find((p) => p.key === priceKey)?.key;
+  const title = key ? translatorFor("sv")(`pro.prices.${key}.title`) : priceKey;
+  const amount = session.amount_total != null ? session.amount_total / 100 : null;
+  const paid = amount == null ? "–" : session.currency === "sek" ? formatKr(amount) : `${amount} ${session.currency?.toUpperCase() ?? ""}`;
+  await sendOwnerNotice(`Pro-köp: ${title} – ${email}`, [`${email} har köpt Pro (${title}).`, `Betalt nu: ${paid}.`, detail]);
+}
+
 async function handleStripeEvent(event: Stripe.Event): Promise<string> {
   switch (event.type) {
     case "checkout.session.completed": {
@@ -410,10 +422,19 @@ async function handleStripeEvent(event: Stripe.Event): Promise<string> {
           where: { id: user.id },
           data: { plan: "pro", planSource: "stripe", planExpiresAt: expires, stripeCustomerId: customerId ?? user.stripeCustomerId },
         });
+        await purchaseNotice(session, user.email, def?.key ?? "pass", `Pro till ${formatDate(expires)}.`);
         return `pass ${months} mån till ${user.email}`;
       }
       // Prenumeration: detaljerna kommer i customer.subscription.*; spara kund-id redan nu
       if (customerId && !user.stripeCustomerId) await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
+      const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+      const trialEnd = subId ? await stripe().subscriptions.retrieve(subId).then((s) => s.trial_end, () => null) : null;
+      await purchaseNotice(
+        session,
+        user.email,
+        session.metadata?.priceKey ?? "monthly",
+        trialEnd ? `Första dragningen ${formatDate(new Date(trialEnd * 1000))}, när nuvarande Pro tar slut.` : "Dras från i dag.",
+      );
       return `checkout (prenumeration) för ${user.email}`;
     }
     case "customer.subscription.created":

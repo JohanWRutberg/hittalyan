@@ -660,7 +660,11 @@ Se `.env.example` för hela listan. Värda att känna till:
 secreten `CRON_SECRET`, och `APP_URL` där ska vara `https://www.hittalyan.se`) ·
 `RESEND_API_KEY` (utan den loggas mailen bara i konsolen, vilket är praktiskt lokalt) ·
 `NEXT_PUBLIC_GA_ID` (tom = ingen mätning och ingen cookiebanner) ·
-`CONTACT_EMAIL` (dit kontaktformuläret går, standard hittalyanse@gmail.com).
+`CONTACT_EMAIL` (dit kontaktformuläret går, standard hittalyanse@gmail.com). Dit går också
+ett kort mail om varje nytt konto (`databaseHooks.user.create.after`) och varje köp i
+kassan (`purchaseNotice()` i webhooken), via `sendOwnerNotice()`. Förnyelser och planbyten
+i kundportalen ger inget mail. Utskicket görs med `after()` och kastar aldrig: ett mail
+som inte går fram får inte stoppa en registrering eller få Stripe att skicka om.
 
 Prismas migreringar går via `DATABASE_URL_UNPOOLED` när den finns (Neons direktanslutning),
 runtime använder `DATABASE_URL` (poolad).

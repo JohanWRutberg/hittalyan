@@ -116,6 +116,7 @@ export function ListingImages({ images, alt, fill }: { images: string[]; alt: st
   const moving = dragX !== null || settling !== null;
 
   return (
+    <>
     <div
       ref={boxRef}
       onPointerDown={onPointerDown}
@@ -175,16 +176,6 @@ export function ListingImages({ images, alt, fill }: { images: string[]; alt: st
       )}
       </div>
 
-      {zoomed && (
-        <ImageLightbox
-          images={images}
-          alt={alt}
-          index={index}
-          onIndex={setIndex}
-          onClose={() => setZoomed(false)}
-        />
-      )}
-
       {count > 1 && (
         <>
           <NavButton side="left" label={t("prevImage")} onClick={() => go(-1)}>
@@ -213,6 +204,20 @@ export function ListingImages({ images, alt, fill }: { images: string[]; alt: st
         </>
       )}
     </div>
+
+    {/* Utanför svepytan med flit. Förstoringen ritas i en portal, men React
+        skickar ändå dess händelser uppåt i komponentträdet: låg den här inne
+        tolkades varje panorering som en svepning, och kortet bytte bild. */}
+    {zoomed && (
+      <ImageLightbox
+        images={images}
+        alt={alt}
+        index={index}
+        onIndex={setIndex}
+        onClose={() => setZoomed(false)}
+      />
+    )}
+    </>
   );
 }
 

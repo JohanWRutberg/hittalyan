@@ -467,15 +467,26 @@ vår domän).
   saknas", så att korten blir lika höga och rutnätet inte hackar.
 
 **Klick på en bild förstorar den** (`image-lightbox.tsx`). På skrivbordet en modal med
-bilden hel, på telefonen hela skärmen – och där fyller bilden skärmens **höjd**, inte
-bredden: bilderna är nästan alltid liggande och telefonen står upp, så att passa in dem på
-bredden hade gett ett frimärke mellan två svarta fält. Det som hamnar utanför panoreras
-fram i sidled, och bilden öppnas centrerad. Att svepa panorerar alltså, det byter inte
-bild – därför finns pilarna alltid, tillsammans med krysset.
+bilden hel, på telefonen hela skärmen – och där **täcker** bilden skärmen: står telefonen
+upp fyller en liggande bild höjden och panoreras i sidled, ligger telefonen ned fyller den
+bredden och panoreras i höjdled. Att passa in hela bilden hade gett ett frimärke mellan
+två svarta fält. Bilden öppnas centrerad. "Telefon" avgörs av pekskärm och en kort sida
+under 640 px, inte av bredden – en liggande telefon är bredare än `sm`.
 
-- Panoreringen är vanlig sidledsscroll, inte drag med pekarhändelser: tröghet och studs
+- **Bilden byts bara aktivt**: pilarna (som alltid finns), piltangenterna, eller en hård
+  svepning som börjar när bilden redan står vid kanten åt det hållet. Att panorera fram
+  till kanten byter aldrig bild, inte heller när trögheten bär bilden dit.
+- Förstoringen ligger **utanför** kortets svepyta i `listing-images.tsx` och stoppar
+  sina händelser vid roten. React skickar händelser genom portaler uppåt i
+  komponentträdet, och låg den inne i svepytan tolkade kortet varje panorering som en
+  svepning och bytte bild.
+- Svepningen läses med pekhändelser (`touchstart`/`touchend`), inte pekarhändelser:
+  webbläsaren skickar `pointercancel` så fort den själv börjar scrolla.
+
+- Panoreringen är vanlig scroll, inte drag med pekarhändelser: tröghet och studs
   kommer gratis och beter sig som systemet i övrigt.
-- Det inre elementet i scroll-behållaren måste vara **`w-max min-w-full`**. En vanlig
+- Det inre elementet i scroll-behållaren måste vara **`w-max min-w-full`** (och `h-max
+  min-h-full` för höjdled). En vanlig
   blockruta blir lika bred som behållaren och växer inte med innehåll som svämmar över,
   och då räknas bara den högra halvan in i scrollbredden: bildens vänstra kant gick inte
   att nå. Centrera aldrig heller med `justify-center` på själva scroll-behållaren, av

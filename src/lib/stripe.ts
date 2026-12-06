@@ -2,6 +2,8 @@ import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { ENDING_STATUS, passEndsAt, subscriptionStartsAt, type PlanUser } from "@/lib/plan";
 import { sendOpsAlert } from "@/lib/notify";
+import { formatDate } from "@/lib/format";
+import { localeOf, translatorFor } from "@/i18n/messages";
 
 /**
  * Stripe: prenumeration (månad/år) eller engångspass (3 månader).
@@ -74,6 +76,12 @@ export async function createCheckoutUrl(
     metadata: { userId: user.id, priceKey: key },
     ...(def.mode === "payment" ? { invoice_creation: { enabled: true } } : {}),
     ...(startsAt ? { subscription_data: { trial_end: Math.floor(startsAt.getTime() / 1000) } } : {}),
+    // Stripe kallar tiden fram till första dragningen "N dagar gratis" och knappen
+    // "Starta provperiod". Det går inte att byta ord på, men en rad vid knappen
+    // säger att dagarna är den Pro man redan har.
+    ...(startsAt
+      ? { custom_text: { submit: { message: translatorFor(user.locale)("pro.checkoutDeferred", { date: formatDate(startsAt, localeOf(user.locale)) }) } } }
+      : {}),
   });
   if (!session.url) throw new Error("Stripe gav ingen checkout-URL");
   return session.url;
@@ -271,9 +279,16 @@ function laterOf(a: Date | null, b: Date | null): Date | null {
  * Det som gäller är därför `ended_at`. Undantaget är tid som räcker längre än
  * prenumerationens period: den kommer från ett pass eller från en admin och är
  * betald eller given för sig.
+ *
+ * En prenumeration som avslutas **innan första dragningen** har inte gett någon
+ * tid alls. Den tecknades med `trial_end` för att börja när nuvarande Pro tar
+ * slut (`subscriptionStartsAt()`), och tiden fram till dess kommer från
+ * provperioden, passet eller en admin. Den ligger kvar orörd – annars tog en
+ * uppsägning dagen efter köpet bort en månad Pro som man redan hade.
  */
 function endOfDeleted(sub: Stripe.Subscription, end: Date | null, current: Date | null): Date {
   const endedAt = sub.ended_at ? new Date(sub.ended_at * 1000) : new Date();
+  if (sub.trial_end && endedAt.getTime() <= sub.trial_end * 1000) return current ?? endedAt;
   // En minuts marginal: utan pass är `current` samma tidpunkt som `end`.
   const beyondPeriod = current && (!end || current.getTime() > end.getTime() + 60_000);
   return beyondPeriod && current > endedAt ? current : endedAt;

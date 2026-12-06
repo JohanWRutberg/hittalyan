@@ -581,6 +581,7 @@
     "yourPlan": "Din plan:",
     "manage": "Hantera betalning",
     "startsLater": "Börjar när din nuvarande Pro tar slut {date}. Inget dras innan dess.",
+    "checkoutDeferred": "Du har redan Pro till {date}. De gratis dagarna är den tiden: prenumerationen tar vid när den tar slut, och inget dras innan dess.",
     "passExtends": "Läggs efter din nuvarande Pro. Gäller till {date}.",
     "passWithSubscription": "Ingår redan i din prenumeration. Vill du hellre ha ett pass? Säg upp prenumerationen under “Hantera betalning”, så läggs passet efter den.",
     "popular": "Populärast",

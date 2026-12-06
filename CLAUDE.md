@@ -247,8 +247,9 @@ någon av dem för att en annan "redan täcker":
   prenumeration dra pengar först då, via `trial_end` (`subscriptionStartsAt()`). Stripe
   kallar det provperiod; `/pro` förklarar det under knappen.
 - En prenumeration som avbryts **omedelbart** i Stripe tar Pro med sig direkt
-  (`endOfDeleted()`). Uppsagd till periodens slut sparas som `canceling` och visas
-  som uppsagd, inte som "förnyas automatiskt".
+  (`endOfDeleted()`), men bara den tid prenumerationen själv gett. Avbryts den före
+  första dragningen ligger den tidigare Pro-tiden kvar. Uppsagd till periodens slut
+  sparas som `canceling` och visas som uppsagd, inte som "förnyas automatiskt".
 
 `src/proxy.ts` gör en optimistisk cookie-koll för att slippa rendera skyddade sidor i
 onödan. Den är **inte** säkerheten. Riktig kontroll sker i server components via

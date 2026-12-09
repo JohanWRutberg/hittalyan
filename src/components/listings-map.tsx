@@ -717,7 +717,9 @@ export function ListingsMap({
       </div>
       <div
         data-sticky-collapsible
-        className={`relative bg-canvas transition-[height] duration-300 ease-out ${
+        // overflow-hidden: ihopfälld är rutan noll hög, och utan klippning lägger sig
+        // teckenförklaringen (förankrad i underkanten) ovanpå rubrikraden.
+        className={`relative overflow-hidden bg-canvas transition-[height] duration-300 ease-out ${
           collapsed ? "h-0 border-t-0" : `border-t border-line ${expanded ? "h-[70vh] min-h-[420px]" : "h-44 sm:h-72"}`
         }`}
       >

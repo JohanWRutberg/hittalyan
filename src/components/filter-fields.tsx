@@ -29,17 +29,31 @@ export function FilterFields({
   const info = marketInfo(market);
   const [kommuner, setKommuner] = useState<string[]>(initial.kommuner ?? []);
   const [stadsdelar, setStadsdelar] = useState<string[]>(initial.stadsdelar ?? []);
+  // Används valen som "bara de här" eller "allt utom de här"?
+  const [excludeKommuner, setExcludeKommuner] = useState(!!initial.uteslutKommuner);
+  const [excludeStadsdelar, setExcludeStadsdelar] = useState(!!initial.uteslutStadsdelar);
 
-  // Stadsdelar: alla i valda kommuner. Utan vald kommun bara de som har annonser
-  // (hela registret är ~1 000 namn), eller alla om vi saknar antal.
+  /** Kommunerna som sökningen faktiskt omfattar, med tanke på läget. */
+  const kommunerInScope = (ks: string[], exclude: boolean) =>
+    !ks.length ? Object.keys(areas) : exclude ? Object.keys(areas).filter((k) => !ks.includes(k)) : ks;
+  /** Stadsdelar utanför kommunerna i sökningen går inte att välja, och tas bort. */
+  const pruneStadsdelar = (ks: string[], exclude: boolean) => {
+    if (!ks.length) return;
+    const scope = kommunerInScope(ks, exclude);
+    setStadsdelar((cur) => cur.filter((s) => scope.some((k) => areas[k]?.includes(s))));
+  };
+
+  // Stadsdelar: alla i de kommuner sökningen omfattar. Utan avgränsning bara de som
+  // har annonser (hela registret är ~1 000 namn), eller alla om vi saknar antal.
+  const narrowed = kommuner.length > 0 && !excludeKommuner;
   const stadsdelOptions = useMemo(() => {
-    const src = kommuner.length ? kommuner : Object.keys(areas);
+    const src = kommunerInScope(kommuner, excludeKommuner);
     const opts: { name: string; count: number }[] = [];
     const seen = new Set<string>();
     for (const k of src) {
       for (const s of areas[k] ?? []) {
         const count = counts?.stadsdel[`${k}|${s}`] ?? 0;
-        if (!kommuner.length && counts && count === 0) continue;
+        if (!narrowed && counts && count === 0) continue;
         if (seen.has(s)) {
           const existing = opts.find((o) => o.name === s);
           if (existing) existing.count += count;
@@ -50,7 +64,8 @@ export function FilterFields({
       }
     }
     return opts.sort((a, b) => a.name.localeCompare(b.name, "sv"));
-  }, [areas, kommuner, counts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- kommunerInScope beror bara på areas
+  }, [areas, kommuner, excludeKommuner, narrowed, counts]);
 
   const kommunOptions = useMemo(
     () => Object.keys(areas).map((k) => ({ name: k, count: counts?.kommun[k] ?? 0 })),
@@ -65,30 +80,51 @@ export function FilterFields({
     <div className="space-y-5">
       <input type="hidden" name="kommuner" value={kommuner.join(",")} />
       <input type="hidden" name="stadsdelar" value={stadsdelar.join(",")} />
+      <input type="hidden" name="uteslutKommuner" value={excludeKommuner ? "1" : ""} />
+      <input type="hidden" name="uteslutStadsdelar" value={excludeStadsdelar ? "1" : ""} />
 
       <fieldset>
-        <legend className="label">{t("kommun")}</legend>
+        <legend className="sr-only">{t("kommun")}</legend>
+        <PickerHeading
+          label={t("kommun")}
+          exclude={excludeKommuner}
+          onChange={(v) => {
+            setExcludeKommuner(v);
+            pruneStadsdelar(kommuner, v);
+          }}
+        />
         <ChipPicker
           options={kommunOptions}
           showCounts={!!counts}
           selected={kommuner}
+          exclude={excludeKommuner}
           onToggle={(v) => {
             const next = toggle(kommuner, v);
             setKommuner(next);
-            if (next.length) setStadsdelar(stadsdelar.filter((s) => next.some((k) => areas[k]?.includes(s))));
+            pruneStadsdelar(next, excludeKommuner);
           }}
-          placeholder={t("allKommuner")}
+          placeholder={excludeKommuner ? t("excludeKommunerNone") : t("allKommuner")}
         />
       </fieldset>
 
       <fieldset>
-        <legend className="label">{t("area")}</legend>
+        <legend className="sr-only">{t("area")}</legend>
+        <PickerHeading label={t("area")} exclude={excludeStadsdelar} onChange={setExcludeStadsdelar} />
         <ChipPicker
           options={stadsdelOptions}
           showCounts={!!counts}
           selected={stadsdelar}
+          exclude={excludeStadsdelar}
           onToggle={(v) => setStadsdelar(toggle(stadsdelar, v))}
-          placeholder={kommuner.length ? t("areaAllSelected") : counts ? t("areaWithListings") : t("areaPickKommun")}
+          placeholder={
+            excludeStadsdelar
+              ? t("excludeAreasNone")
+              : narrowed
+                ? t("areaAllSelected")
+                : counts
+                  ? t("areaWithListings")
+                  : t("areaPickKommun")
+          }
           searchable
         />
       </fieldset>
@@ -138,6 +174,42 @@ export function FilterFields({
   );
 }
 
+/**
+ * Rubriken över en väljare, med växeln för hur valen används: "Visa valda" (bara
+ * de här) eller "Uteslut valda" (allt utom de här). Två knappar i stället för en
+ * kryssruta, så att båda lägena syns och det inte går att missa vilket som gäller.
+ */
+function PickerHeading({ label, exclude, onChange }: { label: string; exclude: boolean; onChange: (exclude: boolean) => void }) {
+  const t = useTranslations("filters");
+  const option = (value: boolean, text: string) => {
+    const on = exclude === value;
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        onClick={() => onChange(value)}
+        className={`rounded-md px-2.5 py-1 font-semibold transition ${
+          on ? (value ? "bg-surface text-danger shadow-soft" : "bg-surface text-accent shadow-soft") : "text-muted hover:text-ink"
+        }`}
+      >
+        {text}
+      </button>
+    );
+  };
+  return (
+    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+      <span className="label mb-0!" aria-hidden>
+        {label}
+      </span>
+      <div role="radiogroup" aria-label={t("modeLabel", { field: label })} className="inline-flex rounded-lg border border-line bg-subtle p-0.5 text-xs">
+        {option(false, t("modeInclude"))}
+        {option(true, t("modeExclude"))}
+      </div>
+    </div>
+  );
+}
+
 function ChipPicker({
   options,
   selected,
@@ -145,6 +217,7 @@ function ChipPicker({
   placeholder,
   searchable,
   showCounts,
+  exclude,
 }: {
   options: { name: string; count: number }[];
   selected: string[];
@@ -152,6 +225,8 @@ function ChipPicker({
   placeholder: string;
   searchable?: boolean;
   showCounts?: boolean;
+  /** Valen utesluts: de märks i varningsfärg och med överstrykning. */
+  exclude?: boolean;
 }) {
   const t = useTranslations("filters");
   const [q, setQ] = useState("");
@@ -163,9 +238,14 @@ function ChipPicker({
     <div className="rounded-xl border border-line bg-surface p-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {selected.map((s) => (
-          <button key={s} type="button" onClick={() => onToggle(s)} className="chip border-accent-line bg-accent-soft text-accent hover:bg-accent-soft">
-            {s}
-            {showCounts && <CountBadge n={countOf(s)} active />}
+          <button
+            key={s}
+            type="button"
+            onClick={() => onToggle(s)}
+            className={`chip ${exclude ? "border-danger-line bg-danger-soft text-danger" : "border-accent-line bg-accent-soft text-accent hover:bg-accent-soft"}`}
+          >
+            <span className={exclude ? "line-through" : ""}>{s}</span>
+            {showCounts && <CountBadge n={countOf(s)} active exclude={exclude} />}
             <span aria-hidden>×</span>
           </button>
         ))}
@@ -189,11 +269,17 @@ function ChipPicker({
                   type="button"
                   onClick={() => onToggle(o.name)}
                   className={`chip transition ${
-                    on ? "border-accent-line-strong bg-accent-soft text-accent-strong" : empty ? "text-faint hover:border-line" : "hover:border-accent-line-strong hover:text-ink"
+                    on
+                      ? exclude
+                        ? "border-danger-line bg-danger-soft text-danger"
+                        : "border-accent-line-strong bg-accent-soft text-accent-strong"
+                      : empty
+                        ? "text-faint hover:border-line"
+                        : "hover:border-accent-line-strong hover:text-ink"
                   }`}
                 >
-                  {o.name}
-                  {showCounts && <CountBadge n={o.count} active={on} />}
+                  <span className={on && exclude ? "line-through" : ""}>{o.name}</span>
+                  {showCounts && <CountBadge n={o.count} active={on} exclude={exclude} />}
                 </button>
               );
             })}
@@ -204,11 +290,11 @@ function ChipPicker({
   );
 }
 
-function CountBadge({ n, active }: { n: number; active?: boolean }) {
+function CountBadge({ n, active, exclude }: { n: number; active?: boolean; exclude?: boolean }) {
   return (
     <span
       className={`ml-0.5 rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${
-        active ? "bg-brand-600 text-white" : n > 0 ? "bg-subtle text-muted" : "bg-subtle text-faint"
+        active ? (exclude ? "bg-danger-line text-danger" : "bg-brand-600 text-white") : n > 0 ? "bg-subtle text-muted" : "bg-subtle text-faint"
       }`}
     >
       {n}

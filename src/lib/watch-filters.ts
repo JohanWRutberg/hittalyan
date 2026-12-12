@@ -6,6 +6,8 @@ export function watchToFilters(w: Watch): Filters {
   return {
     kommuner: w.kommuner,
     stadsdelar: w.stadsdelar,
+    uteslutKommuner: (w.uteslutKommuner && w.kommuner.length > 0) || undefined,
+    uteslutStadsdelar: (w.uteslutStadsdelar && w.stadsdelar.length > 0) || undefined,
     adress: w.adress ?? undefined,
     minRum: w.minRum ?? undefined,
     maxRum: w.maxRum ?? undefined,

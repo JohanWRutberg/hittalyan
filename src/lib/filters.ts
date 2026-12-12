@@ -21,6 +21,9 @@ const list = z.preprocess((v) => {
 export const filterSchema = z.object({
   kommuner: list,
   stadsdelar: list,
+  // Valda kommuner/stadsdelar utesluts i stället för att väljas ("allt utom Nacka").
+  uteslutKommuner: bool,
+  uteslutStadsdelar: bool,
   adress: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim() : undefined), z.string().max(500).optional()),
   minRum: num,
   maxRum: num,
@@ -55,8 +58,15 @@ export function parseFilters(sp: SearchParams | FormData): Filters {
     Object.assign(obj, sp);
   }
   const parsed = filterSchema.safeParse(obj);
-  return parsed.success ? parsed.data : filterSchema.parse({});
+  const f = parsed.success ? parsed.data : filterSchema.parse({});
+  // Läget betyder inget utan något valt, och ska inte räknas eller sparas då.
+  if (!f.kommuner.length) f.uteslutKommuner = undefined;
+  if (!f.stadsdelar.length) f.uteslutStadsdelar = undefined;
+  return f;
 }
+
+/** Lägesväljarna räknas inte som egna filter: de ändrar bara hur listan bredvid används. */
+const MODE_KEYS = new Set(["uteslutKommuner", "uteslutStadsdelar"]);
 
 export function filtersToQuery(f: Partial<Filters>): string {
   const p = new URLSearchParams();
@@ -69,14 +79,20 @@ export function filtersToQuery(f: Partial<Filters>): string {
 }
 
 export function countActiveFilters(f: Filters): number {
-  return Object.entries(f).filter(([, v]) => v != null && v !== false && !(Array.isArray(v) && !v.length)).length;
+  return Object.entries(f).filter(([k, v]) => !MODE_KEYS.has(k) && v != null && v !== false && !(Array.isArray(v) && !v.length)).length;
 }
 
 /** Villkor för en förmedlings aktiva annonser. Marknaden är alltid med: man ser en kö i taget. */
 export function filtersToWhere(f: Filters, market: Market): Prisma.ListingWhereInput {
   const and: Prisma.ListingWhereInput[] = [{ market }, { active: true }];
-  if (f.kommuner.length) and.push({ kommun: { in: f.kommuner, mode: "insensitive" } });
-  if (f.stadsdelar.length) and.push({ stadsdel: { in: f.stadsdelar, mode: "insensitive" } });
+  if (f.kommuner.length) {
+    const kommun = { kommun: { in: f.kommuner, mode: "insensitive" as const } };
+    and.push(f.uteslutKommuner ? { NOT: kommun } : kommun);
+  }
+  if (f.stadsdelar.length) {
+    const stadsdel = { stadsdel: { in: f.stadsdelar, mode: "insensitive" as const } };
+    and.push(f.uteslutStadsdelar ? { NOT: stadsdel } : stadsdel);
+  }
   if (f.adress) {
     const terms = splitAddressTerms(f.adress);
     if (terms.length) {

@@ -280,7 +280,30 @@
     "change": "Ändra",
     "closePicker": "Stäng",
     "hide": "Dölj",
-    "show": "Visa"
+    "show": "Visa",
+    "modeInclude": "Visa valda",
+    "modeExclude": "Uteslut valda",
+    "modeLabel": "Hur valen av {field} används",
+    "excludeKommunerNone": "Inga uteslutna – välj kommuner att utesluta",
+    "excludeAreasNone": "Inga uteslutna – välj områden att utesluta",
+    "presets": {
+      "button": "Sparade",
+      "title": "Sparade sökningar",
+      "empty": "Inga sparade sökningar än. Ställ in filter och sortering och spara dem här, så växlar du tillbaka med ett klick.",
+      "nameLabel": "Namn på sökningen",
+      "namePlaceholder": "Namn, t.ex. Söder 2 rok",
+      "save": "Spara sökningen",
+      "saving": "Sparar…",
+      "hint": "Sparar filtren och sorteringen som listan visar just nu.",
+      "nothingToSave": "Välj något filter eller en sortering först, så finns det något att spara.",
+      "alreadySaved": "Det här är sökningen «{name}».",
+      "remove": "Ta bort «{name}»",
+      "error": {
+        "name": "Ge sökningen ett namn.",
+        "empty": "Det finns ingen sökning att spara.",
+        "limit": "Du har nått taket för sparade sökningar i den här kön. Ta bort en först."
+      }
+    }
   },
   "sort": {
     "label": "Sortera",
@@ -442,7 +465,8 @@
       "floor": "vån {min}–{max}",
       "balcony": "balkong",
       "elevator": "hiss",
-      "newBuild": "nyproduktion"
+      "newBuild": "nyproduktion",
+      "except": "utom {list}"
     }
   },
   "account": {

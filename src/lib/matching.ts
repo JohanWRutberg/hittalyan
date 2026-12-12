@@ -4,6 +4,8 @@ export type WatchCriteria = Pick<
   Watch,
   | "kommuner"
   | "stadsdelar"
+  | "uteslutKommuner"
+  | "uteslutStadsdelar"
   | "adress"
   | "minRum"
   | "maxRum"
@@ -34,8 +36,11 @@ export function splitAddressTerms(adress: string): string[] {
 
 /** Returnerar true om annonsen matchar bevakningens kriterier. */
 export function listingMatches(listing: Listing, w: WatchCriteria): boolean {
-  if (w.kommuner.length && !w.kommuner.map(norm).includes(norm(listing.kommun))) return false;
-  if (w.stadsdelar.length && !w.stadsdelar.map(norm).includes(norm(listing.stadsdel))) return false;
+  // Valda kommuner/stadsdelar är antingen de enda som gäller, eller de som utesluts.
+  // Samma regel som filtersToWhere, annars hade en bevakning notifierat om annat
+  // än det listan visar för samma filter.
+  if (w.kommuner.length && w.kommuner.map(norm).includes(norm(listing.kommun)) === w.uteslutKommuner) return false;
+  if (w.stadsdelar.length && w.stadsdelar.map(norm).includes(norm(listing.stadsdel)) === w.uteslutStadsdelar) return false;
 
   if (w.adress) {
     const hay = norm(`${listing.gatuadress} ${listing.stadsdel} ${listing.kommun}`);

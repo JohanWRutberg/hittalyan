@@ -536,6 +536,23 @@ cookien skrivs *före* anropet är det som gör att "Rensa" fungerar – den gå
 (`?bevakning=`) sparas inte. Den återställda sökningen skrivs in i adressen med
 `history.replaceState`, utan ny hämtning.
 
+**Kommun och stadsdel kan väljas eller uteslutas** (`uteslutKommuner`,
+`uteslutStadsdelar`), med en växel "Visa valda / Uteslut valda" per fält. Regeln står
+på två ställen som måste säga samma sak: `filtersToWhere()` för listan och
+`listingMatches()` för bevakningarnas notiser – annars notifierar en bevakning om
+annat än listan visar för samma filter. Bevakningar sparar läget i egna kolumner.
+Lägena räknas inte som egna filter i siffran bredvid "Filter", och nollställs när
+inget är valt. Uteslutna kommuner tar sina stadsdelar med sig ur stadsdelsväljaren.
+
+**Sparade sökningar** (`SearchPreset`, `search-preset-actions.ts`) är filter och
+sortering under ett namn, per kö. De notifierar inte och kräver därför inte Pro –
+notiserna är det Pro säljer. Sökningen sparas normaliserad (`normalizeSearch()`), så
+att den som gäller kan markeras oavsett parametrarnas ordning. De nås överst i det
+utfällda filtret och, från `sm` och uppåt, via "Sparade" i filtrets rubrikrad. På en
+telefon får rubrikraden inte plats med en knapp till utan att "Bevaka" krymper till
+en ikon. Att välja en sparad sökning fäller ihop formuläret: fälten läser filtren
+bara när de monteras.
+
 **Utloggat läge har kvar serverpaginering** och sitt eget tak, eftersom det ändå saknar
 filter och sortering.
 

@@ -280,7 +280,30 @@
     "change": "Change",
     "closePicker": "Close",
     "hide": "Hide",
-    "show": "Show"
+    "show": "Show",
+    "modeInclude": "Show selected",
+    "modeExclude": "Exclude selected",
+    "modeLabel": "How the {field} selection is used",
+    "excludeKommunerNone": "None excluded – pick municipalities to exclude",
+    "excludeAreasNone": "None excluded – pick areas to exclude",
+    "presets": {
+      "button": "Saved",
+      "title": "Saved searches",
+      "empty": "No saved searches yet. Set up filters and sorting and save them here, then switch back with one click.",
+      "nameLabel": "Name of the search",
+      "namePlaceholder": "Name, e.g. Södermalm 2 rooms",
+      "save": "Save search",
+      "saving": "Saving…",
+      "hint": "Saves the filters and sorting the list is showing right now.",
+      "nothingToSave": "Pick a filter or a sort order first, so there is something to save.",
+      "alreadySaved": "This is the search “{name}”.",
+      "remove": "Remove “{name}”",
+      "error": {
+        "name": "Give the search a name.",
+        "empty": "There is no search to save.",
+        "limit": "You have reached the limit of saved searches for this queue. Remove one first."
+      }
+    }
   },
   "sort": {
     "label": "Sort",
@@ -442,7 +465,8 @@
       "floor": "floor {min}–{max}",
       "balcony": "balcony",
       "elevator": "elevator",
-      "newBuild": "new build"
+      "newBuild": "new build",
+      "except": "except {list}"
     }
   },
   "account": {

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { SlidersHorizontal, X, BellPlus, Search, ChevronUp } from "lucide-react";
+import { SlidersHorizontal, X, BellPlus, Search, ChevronUp, Bookmark } from "lucide-react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import type { AreaMap, Filters } from "@/lib/filters";
@@ -14,6 +14,8 @@ import { useRevealResults, useStickyPanel, useSuspendSticky } from "@/components
 import { CollapseToggle } from "@/components/collapse-toggle";
 import { BuildingLoader } from "@/components/building-loader";
 import { ListingsNavLink, useListingsNav } from "@/components/listings-nav";
+import { SearchPresets } from "@/components/search-presets";
+import type { SearchPresetDTO } from "@/lib/search-preset-actions";
 
 export function FilterPanel({
   areas,
@@ -21,12 +23,15 @@ export function FilterPanel({
   activeCount,
   counts,
   market,
+  presets = [],
 }: {
   areas: AreaMap;
   filters: Filters;
   activeCount: number;
   counts?: AreaCounts;
   market: Market;
+  /** Användarens sparade sökningar i den här kön. */
+  presets?: SearchPresetDTO[];
 }) {
   const t = useTranslations("filters");
   const { navigate, pending } = useListingsNav();
@@ -40,11 +45,21 @@ export function FilterPanel({
   // filter nästan alltid aktiva – och ett utfällt formulär trycker ned både kartan
   // och träffarna mer än en skärmhöjd. Valen syns i siffran bredvid rubriken.
   const [open, setOpen] = useState(false);
+  // De sparade sökningarna fälls ut för sig, under rubrikraden.
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  // Listan visas både i remsan under rubrikraden och överst i formuläret.
+  const [presetItems, setPresetItems] = useState(presets);
+  const closeAfterPreset = () => {
+    setPresetsOpen(false);
+    // Formuläret fälls ihop: dess fält läser filtren bara när det monteras, och
+    // hade annars visat den gamla sökningen.
+    setOpen(false);
+  };
   // Utfällt fastnar panelen inte, så att hela formuläret går att scrolla igenom.
   useEffect(() => {
-    suspendSticky(open);
+    suspendSticky(open || presetsOpen);
     return () => suspendSticky(false);
-  }, [open, suspendSticky]);
+  }, [open, presetsOpen, suspendSticky]);
   const query = filtersToQuery(filters);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -105,6 +120,23 @@ export function FilterPanel({
         </div>
         <CollapseToggle expanded={open} onToggle={() => setOpen(!open)} label={open ? t("hide") : t("show")} compact={pinned} />
         <div className="flex items-center gap-2 justify-self-end">
+          {/* Bara från sm och uppåt. På en telefon får rubrikraden inte plats med en
+              knapp till utan att "Bevaka" krymper till en ikon; där ligger de sparade
+              sökningarna i stället överst i det utfällda filtret. */}
+          <button
+            type="button"
+            aria-expanded={presetsOpen && !open}
+            title={t("presets.title")}
+            onClick={(e) => {
+              e.stopPropagation();
+              setPresetsOpen(!presetsOpen);
+            }}
+            className={`btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex ${presetsOpen && !open ? "text-accent" : ""}`}
+          >
+            <Bookmark className={`size-3.5 ${presetsOpen && !open ? "fill-current" : ""}`} />
+            {t("presets.button")}
+            {presetItems.length > 0 && <span className="text-muted">{presetItems.length}</span>}
+          </button>
           {activeCount > 0 && (
             <ListingsNavLink href="/lagenheter" className="btn-ghost px-2 py-1.5 text-xs sm:px-2.5">
               <X className="size-3.5" /> <span className="hidden sm:inline">{t("clear")}</span>
@@ -118,17 +150,36 @@ export function FilterPanel({
       {/* Stabil behållare runt formuläret, som den fastnaglade panelen mäter för
           att släppa platsen när formuläret krymper (se listings-map.tsx). */}
       <div data-sticky-collapsible>
+      {/* Med formuläret utfällt ligger listan redan överst i det. */}
+      {presetsOpen && !open && (
+        <SearchPresets
+          market={market}
+          items={presetItems}
+          setItems={setPresetItems}
+          onApplied={closeAfterPreset}
+          className="border-t border-line p-4 sm:px-5"
+        />
+      )}
       <AnimatePresence initial={false}>
         {open && (
-          <motion.form
+          <motion.div
             key="form"
-            onSubmit={onSubmit}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden border-t border-line"
           >
+            {/* Utanför filterformuläret: spara-fältet är ett eget formulär, och
+                formulär får inte ligga i varandra. */}
+            <SearchPresets
+              market={market}
+              items={presetItems}
+              setItems={setPresetItems}
+              onApplied={closeAfterPreset}
+              className="border-b border-line px-5 pb-4 pt-5"
+            />
+            <form onSubmit={onSubmit}>
             {/* Hela formuläret, utan egen scrollbar: utfällt fastnar panelen inte. */}
             <div className="space-y-5 p-5">
               <FilterFields areas={areas} initial={filters} counts={counts} market={market} />
@@ -145,7 +196,8 @@ export function FilterPanel({
                 </button>
               </div>
             </div>
-          </motion.form>
+            </form>
+          </motion.div>
         )}
       </AnimatePresence>
       </div>

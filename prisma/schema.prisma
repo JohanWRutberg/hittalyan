@@ -45,6 +45,7 @@ model User {
   queues            UserQueue[]
   watches           Watch[]
   favorites         Favorite[]
+  searchPresets     SearchPreset[]
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
 
@@ -199,6 +200,10 @@ model Watch {
 
   kommuner   String[] @default([])
   stadsdelar String[] @default([])
+  /// Sant: kommunerna ovan utesluts i stället för att väljas.
+  uteslutKommuner   Boolean @default(false)
+  /// Sant: stadsdelarna ovan utesluts i stället för att väljas.
+  uteslutStadsdelar Boolean @default(false)
   adress     String?  // fritext, matchar del av gatuadress (t.ex. "Grace")
   minRum     Float?
   maxRum     Float?
@@ -302,4 +307,22 @@ model PollRun {
   error       String?
 
   @@index([market, startedAt])
+}
+
+/// En sparad sökning på /lagenheter: filter och sortering under ett namn, så att
+/// man kan växla mellan sina vanliga sökningar med ett klick. Till skillnad från
+/// en bevakning notifierar den inte, och den kräver inte Pro.
+model SearchPreset {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Kommuner och stadsdelar hör till en stad, så en sökning hör till en kö.
+  market    String
+  name      String
+  /// Sökningen som query-sträng, i samma form som cookien för senaste sökningen
+  /// (se saved-search.ts). Normaliserad på servern innan den sparas.
+  query     String
+  createdAt DateTime @default(now())
+
+  @@index([userId, market])
 }

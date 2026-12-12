@@ -90,7 +90,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
   // Redan hämtad av getCurrentMarket ovan, så det här kostar ingen ny fråga.
   const me = (await getCurrentUser())!;
   const canFavorite = hasPro(me);
-  const [areas, listings, lastRun, queueDate, areaCounts, favoriteRows, favoriteIdRows] = await Promise.all([
+  const [areas, listings, lastRun, queueDate, areaCounts, favoriteRows, favoriteIdRows, presets] = await Promise.all([
     getAreaMap(market),
     prisma.listing.findMany({ where, orderBy: sortsToOrderBy(sorts, market), take: MAX_LISTINGS }),
     prisma.pollRun.findFirst({ where: { ok: true, market }, orderBy: { startedAt: "desc" } }),
@@ -106,6 +106,12 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
     canFavorite
       ? prisma.favorite.findMany({ where: { userId: session.user.id }, select: { listingId: true } })
       : [],
+    // Sparade sökningar i den kö som visas (se search-preset-actions.ts).
+    prisma.searchPreset.findMany({
+      where: { userId: session.user.id, market },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, query: true },
+    }),
   ]);
 
   const favoriteIds = new Set(favoriteIdRows.map((f) => f.listingId));
@@ -164,7 +170,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
           userYears={userYears}
           canFavorite={canFavorite}
           filterPanel={
-            <FilterPanel areas={areas} filters={filters} activeCount={activeCount} counts={areaCounts} market={market} />
+            <FilterPanel areas={areas} filters={filters} activeCount={activeCount} counts={areaCounts} market={market} presets={presets} />
           }
           sortBar={<SortBar sorts={sorts} sp={sp} market={market} />}
           restoredSearch={saved ? searchQueryOf(saved) : undefined}

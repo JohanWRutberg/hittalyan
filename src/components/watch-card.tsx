@@ -22,8 +22,9 @@ export function WatchCard({ watch: w, hits, index }: { watch: Watch; hits: numbe
   // Bevakningar fortsätter notifiera även efter ett kösbyte, så staden står med.
   const info = marketInfo(marketOf(w.market));
   const parts: string[] = [];
-  if (w.kommuner.length) parts.push(w.kommuner.join(", "));
-  if (w.stadsdelar.length) parts.push(w.stadsdelar.join(", "));
+  // Uteslutna står som "utom …", så att bevakningen inte ser ut att gälla just dem.
+  if (w.kommuner.length) parts.push(w.uteslutKommuner ? t("except", { list: w.kommuner.join(", ") }) : w.kommuner.join(", "));
+  if (w.stadsdelar.length) parts.push(w.uteslutStadsdelar ? t("except", { list: w.stadsdelar.join(", ") }) : w.stadsdelar.join(", "));
   if (w.adress) parts.push(`"${w.adress}"`);
   if (w.minRum != null || w.maxRum != null) parts.push(t("rooms", { min: w.minRum ?? "–", max: w.maxRum ?? "–" }));
   if (w.minYta != null || w.maxYta != null) parts.push(`${w.minYta ?? "–"}–${w.maxYta ?? "–"} m²`);

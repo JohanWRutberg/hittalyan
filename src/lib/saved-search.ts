@@ -75,3 +75,14 @@ export function saveSearchFromHref(market: Market, href: string): void {
   const value = encodeURIComponent(searchQueryOf(url.searchParams));
   document.cookie = `${savedSearchCookie(market)}=${value}; path=/; max-age=${MAX_AGE_S}; samesite=lax`;
 }
+
+/**
+ * Sökningen i en fast ordning, så att två adresser med samma filter och sortering
+ * jämförs lika oavsett i vilken ordning parametrarna står. Används för de sparade
+ * sökningarna (`SearchPreset`): både när de sparas och för att markera den som gäller.
+ */
+export function normalizeSearch(query: string): string {
+  const q = new URLSearchParams(searchQueryOf(new URLSearchParams(query)));
+  q.sort();
+  return q.toString();
+}

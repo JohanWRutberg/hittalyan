@@ -37,6 +37,8 @@ export async function saveWatch(_prev: ActionState, formData: FormData): Promise
     name,
     kommuner: f.kommuner,
     stadsdelar: f.stadsdelar,
+    uteslutKommuner: !!f.uteslutKommuner,
+    uteslutStadsdelar: !!f.uteslutStadsdelar,
     adress: f.adress ?? null,
     minRum: f.minRum ?? null,
     maxRum: f.maxRum ?? null,

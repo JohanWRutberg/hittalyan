@@ -303,6 +303,9 @@
       "nothingToSave": "Pick a filter or a sort order first, so there is something to save.",
       "alreadySaved": "This is the search “{name}”.",
       "remove": "Remove “{name}”",
+      "removeTitle": "Delete the saved search?",
+      "removeText": "“{name}” is removed from your saved searches. The list and your watches are not affected. This can't be undone.",
+      "removeConfirm": "Delete",
       "error": {
         "name": "Give the search a name.",
         "empty": "There is no search to save.",

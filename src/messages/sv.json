@@ -303,6 +303,9 @@
       "nothingToSave": "Välj något filter eller en sortering först, så finns det något att spara.",
       "alreadySaved": "Det här är sökningen «{name}».",
       "remove": "Ta bort «{name}»",
+      "removeTitle": "Ta bort den sparade sökningen?",
+      "removeText": "«{name}» tas bort ur dina sparade sökningar. Listan och dina bevakningar påverkas inte. Det går inte att ångra.",
+      "removeConfirm": "Ta bort",
       "error": {
         "name": "Ge sökningen ett namn.",
         "empty": "Det finns ingen sökning att spara.",

@@ -561,7 +561,8 @@ telefon får rubrikraden inte plats med en knapp till utan att "Bevaka" krymper 
 en ikon, och under `lg` är knappen bara ikon och antal. Med formuläret ihopfällt
 fäller knappen ut en remsa; med formuläret utfällt scrollar den till listan överst
 i det. Att fälla ut formuläret stänger remsan, så att knappen inte byter utseende
-av sig själv. Att välja en sparad sökning fäller ihop formuläret: fälten läser filtren
+av sig själv. Att ta bort en sparad sökning kräver bekräftelse
+(`ConfirmDialog`) – krysset bredvid namnet är lätt att träffa av misstag. Att välja en sparad sökning fäller ihop formuläret: fälten läser filtren
 bara när de monteras.
 
 **Utloggat läge har kvar serverpaginering** och sitt eget tak, eftersom det ändå saknar

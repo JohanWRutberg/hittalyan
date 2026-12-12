@@ -7,6 +7,7 @@ import { BookmarkPlus, X } from "lucide-react";
 import { normalizeSearch } from "@/lib/saved-search";
 import { createSearchPreset, deleteSearchPreset, type SearchPresetDTO } from "@/lib/search-preset-actions";
 import { useListingsNav } from "@/components/listings-nav";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { Market } from "@/lib/markets";
 
 /**
@@ -39,6 +40,9 @@ export function SearchPresets({
   const [error, setError] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
   const [, startDelete] = useTransition();
+  // Sökningen som väntar på bekräftelse. Ett × bredvid namnet är lätt att träffa
+  // av misstag, och en borttagen sökning går inte att få tillbaka.
+  const [toRemove, setToRemove] = useState<SearchPresetDTO | null>(null);
   const active = items.find((p) => p.query === current);
 
   function onSave(e: React.FormEvent) {
@@ -87,10 +91,7 @@ export function SearchPresets({
                   type="button"
                   aria-label={t("remove", { name: p.name })}
                   title={t("remove", { name: p.name })}
-                  onClick={() => {
-                    setItems((cur) => cur.filter((x) => x.id !== p.id));
-                    startDelete(() => deleteSearchPreset(p.id));
-                  }}
+                  onClick={() => setToRemove(p)}
                   className="rounded-r-full py-1 pl-1 pr-2 text-muted hover:text-danger"
                 >
                   <X className="size-3.5" />
@@ -118,6 +119,19 @@ export function SearchPresets({
         <p className="w-full text-xs text-muted">{!current ? t("nothingToSave") : active ? t("alreadySaved", { name: active.name }) : t("hint")}</p>
       </form>
       {error && <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      <ConfirmDialog
+        open={!!toRemove}
+        onClose={() => setToRemove(null)}
+        onConfirm={() => {
+          if (!toRemove) return;
+          const id = toRemove.id;
+          setItems((cur) => cur.filter((x) => x.id !== id));
+          startDelete(() => deleteSearchPreset(id));
+        }}
+        title={t("removeTitle")}
+        description={toRemove ? t("removeText", { name: toRemove.name }) : undefined}
+        confirmLabel={t("removeConfirm")}
+      />
     </div>
   );
 }

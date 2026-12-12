@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Building2, DoorOpen, Layers, Sparkles } from "lucide-react";
+import { Building2, ChevronRight, DoorOpen, Layers, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useAnimateEntrance } from "@/lib/use-entrance";
@@ -14,6 +15,7 @@ import { useHoveredListing } from "@/components/hovered-listing";
 import type { Locale } from "@/i18n/config";
 import { marketInfo, marketOf } from "@/lib/markets";
 import type { CardLayout } from "@/lib/card-layout";
+import { listingPath } from "@/lib/listing-page";
 
 type ListingLike = Omit<Listing, "annonseradFran" | "annonseradTill" | "firstSeenAt" | "lastSeenAt"> & {
   annonseradFran: Date | string | null;
@@ -30,6 +32,7 @@ export function ListingCard({
   canFavorite = false,
   layout = "comfortable",
   identicalCount = 1,
+  onOpen,
 }: {
   listing: ListingLike;
   index?: number;
@@ -44,6 +47,8 @@ export function ListingCard({
   layout?: CardLayout;
   /** Hur många likadana lägenheter kortet står för (se `groupIdentical`). */
   identicalCount?: number;
+  /** Anropas precis innan annonsens sida öppnas, så att listan kan spara var man stod. */
+  onOpen?: () => void;
 }) {
   const t = useTranslations("listings");
   const tc = useTranslations("common");
@@ -104,14 +109,22 @@ export function ListingCard({
         </div>
       )}
 
-    <a
-      href={l.url}
-      target="_blank"
-      rel="noreferrer"
+    {/* Kortet leder till annonsens sida hos oss, inte direkt till förmedlingen –
+        därifrån går en knapp vidare. Bilden ligger utanför länken, så ett tryck på
+        den förstorar bilden i stället för att öppna sidan. */}
+    <Link
+      href={listingPath(l.id)}
+      // Trycket som bara markerar huset på kartan navigerar inte, och ska då inte
+      // tända laddningshuset (som annars lyssnar på alla interna länkklick).
+      data-no-page-loader={noHover && !armed ? "" : undefined}
       onFocus={noHover ? undefined : () => setHovered(l.id)}
       onBlur={noHover ? undefined : () => setHovered(null)}
       onClick={(e) => {
-        if (!noHover) return;
+        if (!noHover) {
+          // Ny flik (cmd/ctrl/skift): listan står kvar här, inget att spara.
+          if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) onOpen?.();
+          return;
+        }
         // Första trycket på det här kortet: markera på kartan i stället för att öppna
         if (!armed) {
           e.preventDefault();
@@ -121,6 +134,7 @@ export function ListingCard({
         }
         // Andra trycket: öppna annonsen och nollställ
         setArmedId(null);
+        onOpen?.();
       }}
       aria-describedby={armed ? `tap-${l.id}` : undefined}
       className={`flex flex-1 flex-col gap-2.5 ${layout === "compact" ? "p-3" : "p-4"}`}
@@ -141,7 +155,7 @@ export function ListingCard({
         </div>
         {/* I listläge ligger hjärtat i kortets övre högra hörn, där pilen annars sitter. */}
         {!(isList && canFavorite) && (
-          <ArrowUpRight className="size-5 shrink-0 text-faint transition group-hover:text-accent" />
+          <ChevronRight className="size-5 shrink-0 text-faint transition group-hover:text-accent" />
         )}
       </div>
 
@@ -214,7 +228,7 @@ export function ListingCard({
           </span>
         </div>
       </div>
-    </a>
+    </Link>
     </motion.div>
   );
 }

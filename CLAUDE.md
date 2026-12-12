@@ -566,7 +566,19 @@ som kodar id:t (kolonet i `stockholm:123`).
 - Inloggningen tar `?next=` och skickar tillbaka till annonsen efteråt. `safeNext()`
   släpper bara igenom adresser på den egna sajten, så att inloggningen inte blir en
   öppen omdirigering.
-- Annonskorten i listan länkar fortfarande direkt till förmedlingen.
+- **Korten och kartans popup leder också hit**, i samma flik. Bilden på kortet ligger
+  utanför länken, så ett tryck på den förstorar fortfarande bilden. På pekskärm gäller
+  samma två tryck som förut: det första markerar huset på kartan, det andra öppnar
+  sidan. Det första trycket bär `data-no-page-loader`, annars hade laddningshuset
+  (som lyssnar på alla interna länkklick) tänts av ett tryck som inte navigerar.
+- **Listan står kvar där man lämnade den** (`src/lib/list-view.ts`). Sida, kartutsnitt,
+  scrollläge och favoritläget ligger i React och hade annars nollställts – man hade
+  hamnat överst på sida 1 efter varje annons. Läget sparas i sessionStorage vid klicket
+  och plockas när listan monteras igen, men bara om träfflistan är densamma
+  (`listSignature()`). "Alla lägenheter" går bakåt i historiken om man kom från
+  listan, och är en vanlig länk om man kom från ett mail.
+- Popupens rader är HTML-strängar; kartan fångar klicken och navigerar med
+  `router.push`, annars hade varje klick blivit en hel sidladdning.
 
 ## Cookies och statistik
 

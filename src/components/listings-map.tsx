@@ -6,6 +6,7 @@ import type * as MapLibre from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Maximize2, Minimize2, MapPin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { formatKr, formatRum, formatVaning, formatYta } from "@/lib/format";
 import { chanceFor, chanceRange } from "@/lib/chance";
 import { formatYearsShort } from "@/lib/format";
@@ -15,6 +16,7 @@ import { useResolvedTheme } from "@/lib/use-theme";
 import { RevealResultsProvider, StickyPanelProvider, SuspendStickyProvider } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import type { Locale } from "@/i18n/config";
+import { listingPath } from "@/lib/listing-page";
 
 export interface MapPoint {
   id: string;
@@ -204,7 +206,7 @@ function popupHtml(g: Group, userYears: number | null, tx: PopupText, favorites:
             ? `<span class="lm-popup__applicants">${escapeHtml(tx.applicants(p.sokande))}</span>`
             : "";
       return `
-      <a class="lm-popup__row" href="${escapeHtml(p.url)}" target="_blank" rel="noreferrer">
+      <a class="lm-popup__row" href="${escapeHtml(listingPath(p.id))}" data-listing-id="${escapeHtml(p.id)}">
         <span class="lm-popup__main">${escapeHtml(formatRum(p.antalRum, tx.locale))} · ${escapeHtml(formatYta(p.yta))} · ${escapeHtml(formatVaning(p.vaning, tx.locale))}</span>
         <span class="lm-popup__rent">${escapeHtml(formatKr(p.hyra, tx.locale))}</span>
         ${chance}
@@ -248,12 +250,14 @@ function markerElement(g: Group, index: number, favorites: ReadonlySet<string>) 
   return el;
 }
 
-/** Kartans synliga utsnitt, i grader. */
+/** Kartans synliga utsnitt, i grader, och kameran som gav det. */
 export interface MapBounds {
   west: number;
   south: number;
   east: number;
   north: number;
+  center: [number, number];
+  zoom: number;
 }
 
 export function ListingsMap({
@@ -264,6 +268,8 @@ export function ListingsMap({
   belowMap,
   footer,
   onBoundsChange,
+  initialView,
+  onOpenListing,
 }: {
   points: MapPoint[];
   /** Förmedlingen som visas; dess stad är kartans utgångsläge */
@@ -276,6 +282,13 @@ export function ListingsMap({
   footer?: React.ReactNode;
   /** Anropas när kartan flyttats eller zoomats, så listan kan följa utsnittet. */
   onBoundsChange?: (bounds: MapBounds) => void;
+  /**
+   * Kameran att öppna i, i stället för att rama in annonserna. Används när man
+   * kommer tillbaka till listan från en annons och ska stå där man stod.
+   */
+  initialView?: { center: [number, number]; zoom: number } | null;
+  /** Anropas precis innan en annons öppnas från popupen. */
+  onOpenListing?: (id: string) => void;
 }) {
   const theme = useResolvedTheme();
   const { lat, lng } = marketInfo(market).center;
@@ -285,6 +298,15 @@ export function ListingsMap({
   useEffect(() => {
     onBoundsRef.current = onBoundsChange;
   }, [onBoundsChange]);
+  // Via ref av samma skäl. Kartan skapas först när webbläsaren är ledig, och då
+  // har listan hunnit läsa in ett sparat utsnitt.
+  const initialViewRef = useRef(initialView);
+  const onOpenRef = useRef(onOpenListing);
+  useEffect(() => {
+    initialViewRef.current = initialView;
+    onOpenRef.current = onOpenListing;
+  }, [initialView, onOpenListing]);
+  const router = useRouter();
   const t = useTranslations("listings.map");
   const tChance = useTranslations("chance");
   const tListing = useTranslations("listings");
@@ -467,8 +489,8 @@ export function ListingsMap({
           // Läses ur DOM här i stället för från propsen: kartan skapas en gång,
           // och ett tema-beroende hade byggt om hela kartan vid varje byte.
           style: STYLE_URLS[document.documentElement.dataset.theme === "dark" ? "dark" : "light"],
-          center,
-          zoom: 9,
+          center: initialViewRef.current?.center ?? center,
+          zoom: initialViewRef.current?.zoom ?? 9,
           attributionControl: { compact: true },
           cooperativeGestures: true,
         });
@@ -493,7 +515,15 @@ export function ListingsMap({
         m.on("moveend", () => {
           if (cancelled) return;
           const b = m.getBounds();
-          onBoundsRef.current?.({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+          const c = m.getCenter();
+          onBoundsRef.current?.({
+            west: b.getWest(),
+            south: b.getSouth(),
+            east: b.getEast(),
+            north: b.getNorth(),
+            center: [c.lng, c.lat],
+            zoom: m.getZoom(),
+          });
         });
         m.on("error", (e) => {
           if (!m.loaded()) {
@@ -517,6 +547,26 @@ export function ListingsMap({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- kartan skapas en gång; byte av förmedling flyttar kameran i effekten nedan i stället för att bygga om kartan
   }, []);
+
+  /**
+   * Popupens rader är vanliga <a> i en HTML-sträng, och hade gett en hel
+   * sidladdning. Klicken fångas här och blir en navigering i appen, som ett kort
+   * i listan – och listan får spara var man stod innan sidan byts.
+   */
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a.lm-popup__row");
+      if (!(a instanceof HTMLAnchorElement)) return;
+      e.preventDefault();
+      if (a.dataset.listingId) onOpenRef.current?.(a.dataset.listingId);
+      router.push(a.getAttribute("href")!);
+    };
+    el.addEventListener("click", onClick);
+    return () => el.removeEventListener("click", onClick);
+  }, [router]);
 
   // Uppdatera markörer när annonserna ändras (nytt filter)
   useEffect(() => {
@@ -572,8 +622,11 @@ export function ListingsMap({
       const area = groups.length > 0 ? fitArea(groups) : null;
       const frame = area ? area.flat().join(",") : "tom";
       if (framedRef.current !== frame) {
+        const first = framedRef.current === "";
         framedRef.current = frame;
-        if (area) {
+        if (first && initialViewRef.current) {
+          // Tillbaka från en annons: kartan skapades redan i det sparade utsnittet.
+        } else if (area) {
           // Marginalen måste rymmas i behållaren. Kartan är bara 176 px hög i
           // fällt läge på mobil, och 48 px runt om hade ätit upp hela höjden.
           const el = map.getContainer();

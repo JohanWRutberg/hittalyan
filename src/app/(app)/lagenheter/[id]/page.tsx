@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { ArrowLeft, ArrowUpRight, Building2, DoorOpen, Lock, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Building2, DoorOpen, Lock, Sparkles, TriangleAlert } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Listing } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +19,7 @@ import { ListingImages } from "@/components/listing-images";
 import { ListingsMap, type MapPoint } from "@/components/listings-map";
 import { ChanceBar, ChanceChip } from "@/components/chance-meter";
 import { FavoriteButton } from "@/components/favorite-button";
+import { BackToList } from "@/components/back-to-list";
 
 /**
  * En enskild annons hos oss. Hit leder mail och push, så att den som klickar
@@ -67,11 +68,7 @@ export default async function ListingPage({ params }: PageProps<"/lagenheter/[id
   ]);
   if (!listing) notFound();
 
-  const back = (
-    <Link href="/lagenheter" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent">
-      <ArrowLeft className="size-4" /> {t("detail.back")}
-    </Link>
-  );
+  const back = <BackToList label={t("detail.back")} />;
 
   if (isLocked(listing, !!session)) {
     const next = encodeURIComponent(listingPath(listing.id));

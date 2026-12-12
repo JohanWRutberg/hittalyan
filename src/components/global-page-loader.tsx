@@ -41,6 +41,9 @@ export function GlobalPageLoader() {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!(a instanceof HTMLAnchorElement)) return;
       if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      // Länken säger själv att klicket inte navigerar (annonskortets första tryck
+      // på pekskärm, som bara markerar huset på kartan).
+      if (a.hasAttribute("data-no-page-loader")) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname.startsWith("/api/")) return;
       // Samma sida, eller bara ett ankare längre ned: ingen laddning.

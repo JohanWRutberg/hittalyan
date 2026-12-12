@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Heart, MapPin } from "lucide-react";
 import type { Listing } from "@/generated/prisma/client";
@@ -15,6 +15,8 @@ import type { Market } from "@/lib/markets";
 import { groupIdentical } from "@/lib/identical";
 import { ListingsNavProvider, useListingsNavState } from "@/components/listings-nav";
 import { usePageLoading } from "@/lib/page-loading";
+import { listSignature, saveListView, takeListView } from "@/lib/list-view";
+import { listingPath } from "@/lib/listing-page";
 
 /** Kartans markörer har ett eget tak; korten paginerar så det räcker gott. */
 const MAX_MARKERS = 1500;
@@ -87,6 +89,36 @@ export function ListingsBrowser({
   // Rent visningsfilter, som kartutsnittet: ligger i sidans tillstånd och inte i
   // adressen, eftersom hela träfflistan redan finns i webbläsaren.
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+
+  // Tillbaka från en annons: stå där man stod (se list-view.ts). Läses i en
+  // layout-effekt, alltså efter hydreringen – serverns HTML vet inget om
+  // sessionStorage – men före första målningen, så sida 1 aldrig hinner synas.
+  const sig = useMemo(() => listSignature(market, listings), [market, listings]);
+  const [initialView, setInitialView] = useState<{ center: [number, number]; zoom: number } | null>(null);
+  const restoreScroll = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const view = takeListView(sig);
+    if (!view) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- engångsåterställning ur sessionStorage, som inte finns vid serverrenderingen */
+    setPage(view.page);
+    setFollowMap(view.followMap);
+    setOnlyFavorites(view.onlyFavorites);
+    if (view.bounds) {
+      setBounds(view.bounds);
+      setInitialView({ center: view.bounds.center, zoom: view.bounds.zoom });
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    restoreScroll.current = view.scrollY;
+    // Bara vid montering: en ny sökning ska inte plocka upp ett gammalt läge.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Scrollen sätts när den återställda sidan väl är ritad, annars är sidan för kort.
+  useEffect(() => {
+    if (restoreScroll.current == null) return;
+    const y = restoreScroll.current;
+    restoreScroll.current = null;
+    requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
+  });
   // Räknas på den separata listan, så utgångna favoriter syns i siffran.
   const favoriteCount = useMemo(() => favoriteListings.filter((l) => favorites.has(l.id)).length, [favoriteListings, favorites]);
 
@@ -153,6 +185,13 @@ export function ListingsBrowser({
   const start = (current - 1) * pageSize;
   const shown = cards.slice(start, start + pageSize);
 
+  // Sparar var man står precis innan en annons öppnas, från ett kort eller kartan.
+  const openListing = useCallback(
+    (id: string) =>
+      saveListView({ sig, to: listingPath(id), page: current, scrollY: window.scrollY, followMap, onlyFavorites, bounds }),
+    [sig, current, followMap, onlyFavorites, bounds],
+  );
+
   return (
     <ListingsNavProvider value={nav}>
     <div className="space-y-6">
@@ -167,6 +206,8 @@ export function ListingsBrowser({
         belowMap={filterPanel}
         footer={sortBar}
         onBoundsChange={onBoundsChange}
+        initialView={initialView}
+        onOpenListing={openListing}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -256,6 +297,7 @@ export function ListingsBrowser({
               canFavorite={canFavorite}
               layout={layout}
               identicalCount={count}
+              onOpen={() => openListing(l.id)}
             />
             </div>
           ))}

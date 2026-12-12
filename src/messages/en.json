@@ -247,6 +247,12 @@
   "filters": {
     "title": "Filter",
     "clear": "Clear",
+    "clearField": "Clear the {count} selected in {field}",
+    "clearAll": {
+      "title": "Clear all filters?",
+      "text": "All filters and the sorting are reset, so you can start over. Your saved searches and watches are kept.",
+      "confirm": "Clear filters"
+    },
     "watchThis": "Watch this filter",
     "watchThisShort": "Watch",
     "submit": "Show apartments",

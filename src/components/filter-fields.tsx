@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { X } from "lucide-react";
 import type { AreaMap, Filters } from "@/lib/filters";
 import type { AreaCounts } from "@/lib/areas";
 import { marketInfo, type Market } from "@/lib/markets";
@@ -92,6 +93,11 @@ export function FilterFields({
             setExcludeKommuner(v);
             pruneStadsdelar(kommuner, v);
           }}
+          selected={kommuner.length}
+          onClear={() => {
+            setKommuner([]);
+            setExcludeKommuner(false);
+          }}
         />
         <ChipPicker
           options={kommunOptions}
@@ -109,7 +115,16 @@ export function FilterFields({
 
       <fieldset>
         <legend className="sr-only">{t("area")}</legend>
-        <PickerHeading label={t("area")} exclude={excludeStadsdelar} onChange={setExcludeStadsdelar} />
+        <PickerHeading
+          label={t("area")}
+          exclude={excludeStadsdelar}
+          onChange={setExcludeStadsdelar}
+          selected={stadsdelar.length}
+          onClear={() => {
+            setStadsdelar([]);
+            setExcludeStadsdelar(false);
+          }}
+        />
         <ChipPicker
           options={stadsdelOptions}
           showCounts={!!counts}
@@ -178,8 +193,25 @@ export function FilterFields({
  * Rubriken över en väljare, med växeln för hur valen används: "Visa valda" (bara
  * de här) eller "Uteslut valda" (allt utom de här). Två knappar i stället för en
  * kryssruta, så att båda lägena syns och det inte går att missa vilket som gäller.
+ *
+ * "Rensa" bredvid rubriken tar bort fältets val och går tillbaka till "Visa
+ * valda", utan att röra de andra fälten. Som övriga ändringar i formuläret gäller
+ * det först när man söker; filterradens "Rensa" är den som nollställer allt direkt.
  */
-function PickerHeading({ label, exclude, onChange }: { label: string; exclude: boolean; onChange: (exclude: boolean) => void }) {
+function PickerHeading({
+  label,
+  exclude,
+  onChange,
+  selected,
+  onClear,
+}: {
+  label: string;
+  exclude: boolean;
+  onChange: (exclude: boolean) => void;
+  /** Antal val i fältet. Utan val finns inget att rensa, och knappen döljs. */
+  selected: number;
+  onClear: () => void;
+}) {
   const t = useTranslations("filters");
   const option = (value: boolean, text: string) => {
     const on = exclude === value;
@@ -199,9 +231,21 @@ function PickerHeading({ label, exclude, onChange }: { label: string; exclude: b
   };
   return (
     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-      <span className="label mb-0!" aria-hidden>
-        {label}
-      </span>
+      <div className="flex items-center gap-2">
+        <span className="label mb-0!" aria-hidden>
+          {label}
+        </span>
+        {selected > 0 && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={t("clearField", { field: label, count: selected })}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted transition hover:bg-subtle hover:text-ink"
+          >
+            <X className="size-3" /> {t("clear")}
+          </button>
+        )}
+      </div>
       <div role="radiogroup" aria-label={t("modeLabel", { field: label })} className="inline-flex rounded-lg border border-line bg-subtle p-0.5 text-xs">
         {option(false, t("modeInclude"))}
         {option(true, t("modeExclude"))}

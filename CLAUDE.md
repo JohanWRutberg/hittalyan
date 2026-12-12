@@ -544,6 +544,13 @@ annat än listan visar för samma filter. Bevakningar sparar läget i egna kolum
 Lägena räknas inte som egna filter i siffran bredvid "Filter", och nollställs när
 inget är valt. Uteslutna kommuner tar sina stadsdelar med sig ur stadsdelsväljaren.
 
+**"Rensa" i filtrets rubrikrad nollställer allt** – filter, lägen och sortering – efter
+en bekräftelse, och skriver samtidigt en tom sparad sökning. Kommun och stadsdel har
+dessutom var sin "Rensa", som bara tömmer fältet i formuläret (gäller vid nästa
+sökning). Formuläret har filtren som `key` och byggs om när de ändras: fälten läser
+filtren bara när de monteras, och visade förut kvar de gamla valen efter en rensning
+trots att listan redan var tom på filter.
+
 **Sparade sökningar** (`SearchPreset`, `search-preset-actions.ts`) är filter och
 sortering under ett namn, per kö. De notifierar inte och kräver därför inte Pro –
 notiserna är det Pro säljer. Sökningen sparas normaliserad (`normalizeSearch()`), så

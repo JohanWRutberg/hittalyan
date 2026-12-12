@@ -247,6 +247,12 @@
   "filters": {
     "title": "Filter",
     "clear": "Rensa",
+    "clearField": "Rensa valen i {field} ({count} st)",
+    "clearAll": {
+      "title": "Rensa alla filter?",
+      "text": "Alla filter och sorteringen nollställs, så att du kan börja om från början. Dina sparade sökningar och bevakningar finns kvar.",
+      "confirm": "Rensa filter"
+    },
     "watchThis": "Bevaka detta filter",
     "watchThisShort": "Bevaka",
     "submit": "Visa lägenheter",

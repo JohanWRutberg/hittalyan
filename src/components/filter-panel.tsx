@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { SlidersHorizontal, X, BellPlus, Search, ChevronUp, Bookmark } from "lucide-react";
+import { SlidersHorizontal, X, BellPlus, Search, ChevronUp, Bookmark, RotateCcw } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import type { AreaMap, Filters } from "@/lib/filters";
 import type { AreaCounts } from "@/lib/areas";
@@ -13,9 +14,13 @@ import type { Market } from "@/lib/markets";
 import { useRevealResults, useStickyPanel, useSuspendSticky } from "@/components/sticky-panel";
 import { CollapseToggle } from "@/components/collapse-toggle";
 import { BuildingLoader } from "@/components/building-loader";
-import { ListingsNavLink, useListingsNav } from "@/components/listings-nav";
+import { useListingsNav } from "@/components/listings-nav";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SearchPresets } from "@/components/search-presets";
 import type { SearchPresetDTO } from "@/lib/search-preset-actions";
+
+/** Ett filter utan några val, att visa medan "Rensa" laddar. */
+const NO_FILTERS = parseFilters({});
 
 export function FilterPanel({
   areas,
@@ -61,6 +66,22 @@ export function FilterPanel({
     return () => suspendSticky(false);
   }, [open, presetsOpen, suspendSticky]);
   const query = filtersToQuery(filters);
+  // Sorteringen ligger inte i filtren, men rensas också.
+  const sorted = !!useSearchParams().get("sort");
+
+  // "Rensa" nollställer allt: filter, lägen och sortering. Efter en bekräftelse,
+  // eftersom ett felklick annars tar bort en sökning man byggt upp.
+  const [confirmClear, setConfirmClear] = useState(false);
+  // Medan den tomma sökningen laddar visar formuläret redan tomma fält, så att
+  // det syns att rensningen gått fram. Släpps när svaret är framme, och då är
+  // filtren från servern också tomma.
+  const [clearing, setClearing] = useState(false);
+  if (clearing && !pending) setClearing(false);
+  const formFilters = clearing ? NO_FILTERS : filters;
+  function clearAll() {
+    setClearing(true);
+    navigate("/lagenheter");
+  }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -137,10 +158,18 @@ export function FilterPanel({
             {t("presets.button")}
             {presetItems.length > 0 && <span className="text-muted">{presetItems.length}</span>}
           </button>
-          {activeCount > 0 && (
-            <ListingsNavLink href="/lagenheter" className="btn-ghost px-2 py-1.5 text-xs sm:px-2.5">
+          {(activeCount > 0 || sorted) && (
+            <button
+              type="button"
+              title={t("clearAll.title")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmClear(true);
+              }}
+              className="btn-ghost px-2 py-1.5 text-xs sm:px-2.5"
+            >
               <X className="size-3.5" /> <span className="hidden sm:inline">{t("clear")}</span>
-            </ListingsNavLink>
+            </button>
           )}
           <Link href={`/bevakningar/ny?${query}`} onClick={(e) => e.stopPropagation()} className="btn-secondary px-3 py-1.5 text-xs">
             <BellPlus className="size-3.5" /> <span className="sm:hidden">{t("watchThisShort")}</span><span className="hidden sm:inline">{t("watchThis")}</span>
@@ -179,11 +208,15 @@ export function FilterPanel({
               onApplied={closeAfterPreset}
               className="border-b border-line px-5 pb-4 pt-5"
             />
-            <form onSubmit={onSubmit}>
+            {/* Formuläret byggs om när filtren ändras – efter "Rensa", en sparad
+                sökning eller en sökning. Fälten läser filtren bara när de
+                monteras, och visade annars kvar de gamla valen trots att listan
+                redan var rensad. */}
+            <form key={filtersToQuery(formFilters)} onSubmit={onSubmit}>
             {/* Hela formuläret, utan egen scrollbar: utfällt fastnar panelen inte. */}
             <div className="space-y-5 p-5">
-              <FilterFields areas={areas} initial={filters} counts={counts} market={market} />
-              <Check name="nya" label={t("onlyNew")} checked={filters.nya} />
+              <FilterFields areas={areas} initial={formFilters} counts={counts} market={market} />
+              <Check name="nya" label={t("onlyNew")} checked={formFilters.nya} />
               {/* "Dölj" även längst ned: panelen kan vara lång, och den enda knappen
                   satt förut högst upp, där testarna inte hittade den. */}
               <div className="flex justify-end gap-2">
@@ -201,6 +234,16 @@ export function FilterPanel({
         )}
       </AnimatePresence>
       </div>
+      <ConfirmDialog
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        onConfirm={clearAll}
+        tone="neutral"
+        icon={RotateCcw}
+        title={t("clearAll.title")}
+        description={t("clearAll.text")}
+        confirmLabel={t("clearAll.confirm")}
+      />
     </div>
   );
 }

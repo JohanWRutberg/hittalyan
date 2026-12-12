@@ -555,9 +555,13 @@ trots att listan redan var tom på filter.
 sortering under ett namn, per kö. De notifierar inte och kräver därför inte Pro –
 notiserna är det Pro säljer. Sökningen sparas normaliserad (`normalizeSearch()`), så
 att den som gäller kan markeras oavsett parametrarnas ordning. De nås överst i det
-utfällda filtret och, från `sm` och uppåt, via "Sparade" i filtrets rubrikrad. På en
+utfällda filtret och, från `sm` och uppåt, via "Sparade sökningar" i filtrets
+rubrikrad (hela ordet: "Sparade" bredvid "Filter" lästes som ett filter). På en
 telefon får rubrikraden inte plats med en knapp till utan att "Bevaka" krymper till
-en ikon. Att välja en sparad sökning fäller ihop formuläret: fälten läser filtren
+en ikon, och under `lg` är knappen bara ikon och antal. Med formuläret ihopfällt
+fäller knappen ut en remsa; med formuläret utfällt scrollar den till listan överst
+i det. Att fälla ut formuläret stänger remsan, så att knappen inte byter utseende
+av sig själv. Att välja en sparad sökning fäller ihop formuläret: fälten läser filtren
 bara när de monteras.
 
 **Utloggat läge har kvar serverpaginering** och sitt eget tak, eftersom det ändå saknar

@@ -293,7 +293,6 @@
     "excludeKommunerNone": "None excluded – pick municipalities to exclude",
     "excludeAreasNone": "None excluded – pick areas to exclude",
     "presets": {
-      "button": "Saved",
       "title": "Saved searches",
       "empty": "No saved searches yet. Set up filters and sorting and save them here, then switch back with one click.",
       "nameLabel": "Name of the search",

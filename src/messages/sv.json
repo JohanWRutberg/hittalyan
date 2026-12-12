@@ -293,7 +293,6 @@
     "excludeKommunerNone": "Inga uteslutna – välj kommuner att utesluta",
     "excludeAreasNone": "Inga uteslutna – välj områden att utesluta",
     "presets": {
-      "button": "Sparade",
       "title": "Sparade sökningar",
       "empty": "Inga sparade sökningar än. Ställ in filter och sortering och spara dem här, så växlar du tillbaka med ett klick.",
       "nameLabel": "Namn på sökningen",

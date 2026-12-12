@@ -49,9 +49,34 @@ export function FilterPanel({
   // desktop när filter var aktiva, men sedan sökningen sparas mellan besöken är
   // filter nästan alltid aktiva – och ett utfällt formulär trycker ned både kartan
   // och träffarna mer än en skärmhöjd. Valen syns i siffran bredvid rubriken.
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   // De sparade sökningarna fälls ut för sig, under rubrikraden.
   const [presetsOpen, setPresetsOpen] = useState(false);
+  // Formuläret har listan överst, så remsan behövs inte när det är utfällt. Den
+  // stängs då på riktigt, i stället för att bara döljas: annars dök den upp igen
+  // när formuläret fälldes ihop, och knappen bytte utseende fram och tillbaka
+  // utan att man rört den.
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (next) setPresetsOpen(false);
+  };
+  // Med formuläret utfällt visar knappen var listan ligger i stället för att
+  // fälla ut remsan: dit scrollas, och listan blinkar till.
+  const formPresetsRef = useRef<HTMLDivElement>(null);
+  const [flashPresets, setFlashPresets] = useState(false);
+  useEffect(() => {
+    if (!flashPresets) return;
+    const id = setTimeout(() => setFlashPresets(false), 900);
+    return () => clearTimeout(id);
+  }, [flashPresets]);
+  function onPresetsButton() {
+    if (!open) {
+      setPresetsOpen(!presetsOpen);
+      return;
+    }
+    formPresetsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setFlashPresets(true);
+  }
   // Listan visas både i remsan under rubrikraden och överst i formuläret.
   const [presetItems, setPresetItems] = useState(presets);
   const closeAfterPreset = () => {
@@ -143,19 +168,23 @@ export function FilterPanel({
         <div className="flex items-center gap-2 justify-self-end">
           {/* Bara från sm och uppåt. På en telefon får rubrikraden inte plats med en
               knapp till utan att "Bevaka" krymper till en ikon; där ligger de sparade
-              sökningarna i stället överst i det utfällda filtret. */}
+              sökningarna i stället överst i det utfällda filtret. De långa texterna
+              ("Sparade sökningar", "Bevaka detta filter") får plats först från lg –
+              smalare än så gick knapparna in över pilen i mitten. Texten är hela
+              ordet, inte "Sparade": bredvid "Filter" lästes det som ett filter. */}
           <button
             type="button"
-            aria-expanded={presetsOpen && !open}
+            aria-expanded={open ? undefined : presetsOpen}
+            aria-label={t("presets.title")}
             title={t("presets.title")}
             onClick={(e) => {
               e.stopPropagation();
-              setPresetsOpen(!presetsOpen);
+              onPresetsButton();
             }}
-            className={`btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex ${presetsOpen && !open ? "text-accent" : ""}`}
+            className={`btn-ghost hidden px-2.5 py-1.5 text-xs sm:inline-flex ${presetsOpen ? "text-accent" : ""}`}
           >
-            <Bookmark className={`size-3.5 ${presetsOpen && !open ? "fill-current" : ""}`} />
-            {t("presets.button")}
+            <Bookmark className={`size-3.5 ${presetsOpen ? "fill-current" : ""}`} />
+            <span className="hidden lg:inline">{t("presets.title")}</span>
             {presetItems.length > 0 && <span className="text-muted">{presetItems.length}</span>}
           </button>
           {(activeCount > 0 || sorted) && (
@@ -172,7 +201,7 @@ export function FilterPanel({
             </button>
           )}
           <Link href={`/bevakningar/ny?${query}`} onClick={(e) => e.stopPropagation()} className="btn-secondary px-3 py-1.5 text-xs">
-            <BellPlus className="size-3.5" /> <span className="sm:hidden">{t("watchThisShort")}</span><span className="hidden sm:inline">{t("watchThis")}</span>
+            <BellPlus className="size-3.5" /> <span className="lg:hidden">{t("watchThisShort")}</span><span className="hidden lg:inline">{t("watchThis")}</span>
           </Link>
         </div>
       </div>
@@ -201,13 +230,12 @@ export function FilterPanel({
           >
             {/* Utanför filterformuläret: spara-fältet är ett eget formulär, och
                 formulär får inte ligga i varandra. */}
-            <SearchPresets
-              market={market}
-              items={presetItems}
-              setItems={setPresetItems}
-              onApplied={closeAfterPreset}
-              className="border-b border-line px-5 pb-4 pt-5"
-            />
+            <div
+              ref={formPresetsRef}
+              className={`scroll-mt-24 border-b border-line px-5 pb-4 pt-5 transition-colors duration-500 ${flashPresets ? "bg-accent-soft" : ""}`}
+            >
+              <SearchPresets market={market} items={presetItems} setItems={setPresetItems} onApplied={closeAfterPreset} />
+            </div>
             {/* Formuläret byggs om när filtren ändras – efter "Rensa", en sparad
                 sökning eller en sökning. Fälten läser filtren bara när de
                 monteras, och visade annars kvar de gamla valen trots att listan

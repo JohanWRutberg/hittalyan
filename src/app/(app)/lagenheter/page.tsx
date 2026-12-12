@@ -6,7 +6,7 @@ import { getAreaCounts, getAreaMap } from "@/lib/areas";
 import { countActiveFilters, parseFilters, filtersToWhere, type SearchParams } from "@/lib/filters";
 import { getLocale, getTranslations } from "next-intl/server";
 import { dayAgo, formatDateTime, formatYearsShort, hoursAgo, queueTime } from "@/lib/format";
-import { queueYears } from "@/lib/chance";
+import { queueYears, withFreshQueueDates } from "@/lib/chance";
 import { HoveredListingProvider } from "@/components/hovered-listing";
 import type { Locale } from "@/i18n/config";
 import { getSession } from "@/lib/session";
@@ -90,7 +90,7 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
   // Redan hämtad av getCurrentMarket ovan, så det här kostar ingen ny fråga.
   const me = (await getCurrentUser())!;
   const canFavorite = hasPro(me);
-  const [areas, listings, lastRun, queueDate, areaCounts, favoriteRows, favoriteIdRows, presets] = await Promise.all([
+  const [areas, rawListings, lastRun, queueDate, areaCounts, rawFavoriteRows, favoriteIdRows, presets] = await Promise.all([
     getAreaMap(market),
     prisma.listing.findMany({ where, orderBy: sortsToOrderBy(sorts, market), take: MAX_LISTINGS }),
     prisma.pollRun.findFirst({ where: { ok: true, market }, orderBy: { startedAt: "desc" } }),
@@ -114,6 +114,10 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
     }),
   ]);
 
+  // Kötider äldre än QUEUE_DATES_FRESH_MS tas bort här, på servern, så att ingen
+  // inaktuell "ingen före dig" når webbläsaren (se chance.ts).
+  const listings = rawListings.map((l) => withFreshQueueDates(l));
+  const favoriteRows = rawFavoriteRows.map((f) => ({ ...f, listing: withFreshQueueDates(f.listing) }));
   const favoriteIds = new Set(favoriteIdRows.map((f) => f.listingId));
   const total = listings.length;
   const cutoff = dayAgo();

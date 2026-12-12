@@ -10,14 +10,14 @@ import { getSession } from "@/lib/session";
 import { getCurrentUser, getQueueDate } from "@/lib/market-context";
 import { hasPro } from "@/lib/plan";
 import { marketInfo, marketOf } from "@/lib/markets";
-import { queueYears } from "@/lib/chance";
+import { needsLiveRefresh, queueYears, withFreshQueueDates } from "@/lib/chance";
 import { formatDate, formatNumber, formatVaning, formatYta, hoursAgo, isRecent } from "@/lib/format";
 import { listingPath, PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Locale } from "@/i18n/config";
 import { HoveredListingProvider } from "@/components/hovered-listing";
 import { ListingImages } from "@/components/listing-images";
 import { ListingsMap, type MapPoint } from "@/components/listings-map";
-import { ChanceBar, ChanceChip } from "@/components/chance-meter";
+import { LiveChance } from "@/components/live-chance";
 import { FavoriteButton } from "@/components/favorite-button";
 import { BackToList } from "@/components/back-to-list";
 
@@ -106,6 +106,19 @@ export default async function ListingPage({ params }: PageProps<"/lagenheter/[id
   // Kötiden räknas på servern; se ChanceMeter om varför.
   const userYears = queueDate ? queueYears(queueDate) : null;
   const showsChance = info.chance === "quartiles" || info.chance === "average";
+  // Kötiderna hämtas om direkt från förmedlingen om de är äldre än tio minuter
+  // (se queue-refresh-actions.ts). Bara Stockholm har dem, och bara inloggade ser
+  // bedömningen – utloggade ger inga anrop.
+  const refreshQueue = !!session && market === "stockholm" && listing.active && needsLiveRefresh(listing.queueDatesAt);
+  // Bara det chansen behöver går till webbläsaren, och inga för gamla kötider.
+  const fresh = withFreshQueueDates(listing);
+  const chanceData = {
+    kotidQ1: fresh.kotidQ1,
+    kotidQ3: fresh.kotidQ3,
+    kotidSnitt: fresh.kotidSnitt,
+    queueDates: fresh.queueDates,
+    queueDatesAt: fresh.queueDatesAt,
+  };
   const isNew = isRecent(listing.firstSeenAt);
 
   const tagKeys = [
@@ -206,13 +219,14 @@ export default async function ListingPage({ params }: PageProps<"/lagenheter/[id
             {showsChance && (
               <div className="card overflow-hidden">
                 {session ? (
-                  <>
-                    <ChanceBar userRegisteredAt={queueDate} userYears={userYears} listing={listing} />
-                    <div className="space-y-1 p-4">
-                      <ChanceChip userRegisteredAt={queueDate} userYears={userYears} listing={listing} />
-                      {listing.sokande != null && <p className="text-xs text-muted">{t("card.applicants", { count: listing.sokande })}</p>}
-                    </div>
-                  </>
+                  <LiveChance
+                    listingId={listing.id}
+                    listing={chanceData}
+                    userRegisteredAt={queueDate}
+                    userYears={userYears}
+                    refresh={refreshQueue}
+                    applicants={listing.sokande != null ? t("card.applicants", { count: listing.sokande }) : null}
+                  />
                 ) : (
                   <p className="p-4 text-sm text-muted">
                     <Link href={`/login?next=${encodeURIComponent(listingPath(listing.id))}`} className="font-medium text-accent hover:underline">

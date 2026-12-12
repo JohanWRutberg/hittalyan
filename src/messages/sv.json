@@ -413,10 +413,13 @@
     "applicants": {
       "none": "ingen före dig",
       "some": "{count} före dig",
-      "longest": "längst {year}"
+      "longest": "längst {year}",
+      "atLeast": "minst {count} före dig"
     },
     "barApplicants": "Strecken är kötiden hos dem som sökt; pricken är din.",
-    "barRange": "Liknande lägenheter har krävt {q1}–{q3}; pricken är din kötid."
+    "barRange": "Liknande lägenheter har krävt {q1}–{q3}; pricken är din kötid.",
+    "fetchedAt": "Kötider hämtade från förmedlingen {time}",
+    "refreshing": "Hämtar aktuella kötider från förmedlingen…"
   },
   "watches": {
     "title": "Bevakningar",

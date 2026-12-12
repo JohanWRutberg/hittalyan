@@ -726,6 +726,24 @@ runtime använder `DATABASE_URL` (poolad).
 - Kötiden kan inte hämtas automatiskt; ingen av förmedlingarna har OAuth. Användaren
   anger sitt registreringsdatum själv under Konto, **per kö** (`UserQueue`), så att det
   finns kvar om man byter tillbaka.
+- **"N före dig" får aldrig visa en felaktig siffra.** Den bygger på de tre längsta
+  kötiderna som Bostadsförmedlingen visar på varje annons (`queueDates`, bara
+  Stockholm). Den exakta placeringen visar de bara för den sökande själv, inloggad med
+  BankID – den går inte att hämta. Därför:
+  - Har alla tre längre kötid står det **"minst 3 före dig"** (`aheadIsMinimum()`),
+    aldrig "3 före dig": det kan vara femtio.
+  - Kötider äldre än `QUEUE_DATES_FRESH_MS` (6 h) visas inte alls, och kortet faller
+    tillbaka på den historiska bedömningen. Rensningen sker **på servern**
+    (`withFreshQueueDates()`), inte i webbläsaren, så att HTML och hydrering är överens.
+  - Pollningen hämtar om dem var fjärde timme (`QUEUE_DATES_MAX_AGE_MS`), med marginal
+    under sextimmarsgränsen. Sänks gränsen måste pollningen följa med.
+  - Hämtningstiden står bredvid bedömningen (`QueueStamp`), i svensk tid
+    (`formatStamp()` har fast tidszon – servern kör i UTC).
+  - **Annonssidan hämtar dem direkt från förmedlingen** när en inloggad öppnar en
+    Stockholmsannons vars kötider är äldre än tio minuter (`refreshQueueDates()`,
+    `LiveChance`). Sidan ritas först med det som finns och byter när de färska kommer.
+    Högst sex anrop i timmen per annons, hur många som än tittar; utloggade ger inga.
+    Ett misslyckat anrop lämnar det gamla värdet kvar med sin tidsstämpel.
 - **Chansmätaren betyder olika saker.** Stockholms kvartiler säger något om spridningen;
   Boplats Västs snitt gör det inte. Därför har snittläget egna formuleringar
   (`chance.avg.*`) utan påståenden om percentiler. Blanda inte ihop dem.

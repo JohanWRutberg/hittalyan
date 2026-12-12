@@ -1,8 +1,8 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { applicantsAhead, chanceFor, chanceFromApplicants, chanceRange, type Chance, type ChanceSource } from "@/lib/chance";
-import { formatYearsShort } from "@/lib/format";
+import { aheadIsMinimum, applicantsAhead, chanceFor, chanceFromApplicants, chanceRange, type Chance, type ChanceSource } from "@/lib/chance";
+import { formatStamp, formatYearsShort } from "@/lib/format";
 import type { Locale } from "@/i18n/config";
 
 /** Skala för mätaren i år. Allt över klipps mot höger kant. */
@@ -105,7 +105,14 @@ export function ChanceChip({ userRegisteredAt, userYears, listing }: ChanceProps
   const { chance, applicantYears, ahead, range } = assess({ userRegisteredAt, userYears, listing });
 
   const detail = applicantYears.length
-    ? `${ahead === 0 ? t("applicants.none") : t("applicants.some", { count: ahead })} · ${t("applicants.longest", {
+    ? `${
+        ahead === 0
+          ? t("applicants.none")
+          : // Alla tre publicerade har längre kötid: då vet vi bara att det är minst tre.
+            aheadIsMinimum(ahead, listing.queueDates ?? [])
+            ? t("applicants.atLeast", { count: ahead })
+            : t("applicants.some", { count: ahead })
+      } · ${t("applicants.longest", {
         year: (listing.queueDates ?? [])[0].getUTCFullYear(),
       })}`
     : range
@@ -123,4 +130,15 @@ export function ChanceChip({ userRegisteredAt, userYears, listing }: ChanceProps
       {detail && <span className="truncate text-[11px] text-muted">{detail}</span>}
     </div>
   );
+}
+
+/**
+ * När kötiderna bakom bedömningen hämtades, t.ex. "Kötider hämtade 12 dec. 14:20".
+ * Bara när bedömningen faktiskt bygger på dem; den historiska gör det inte.
+ */
+export function QueueStamp({ listing, className = "" }: { listing: ChanceSource; className?: string }) {
+  const t = useTranslations("chance");
+  const locale = useLocale() as Locale;
+  if (!listing.queueDates?.length || !listing.queueDatesAt) return null;
+  return <p className={`text-[11px] text-muted ${className}`}>{t("fetchedAt", { time: formatStamp(listing.queueDatesAt, locale) })}</p>;
 }

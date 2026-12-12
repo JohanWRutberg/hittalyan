@@ -48,6 +48,23 @@ export const formatDate = (d: Date | string | null | undefined, locale: Locale =
 export const formatDateTime = (d: Date | string | null | undefined, locale: Locale = "sv") =>
   d ? new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "medium", timeStyle: "short" }).format(toDate(d)) : "–";
 
+/**
+ * Dag och klockslag i svensk tid, t.ex. "12 dec. 14:20". Tidszonen är fast: servern
+ * kör i UTC och webbläsaren i användarens zon, och en klient-komponent som
+ * formaterade utan zon fick då olika klockslag vid rendering och hydrering.
+ * Förmedlingarna och deras tider är svenska, så svensk tid är rätt för alla.
+ */
+export const formatStamp = (d: Date | string | null | undefined, locale: Locale = "sv") =>
+  d
+    ? new Intl.DateTimeFormat(intlTag(locale), {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Europe/Stockholm",
+      }).format(toDate(d))
+    : "–";
+
 /** Antal år och dagar sedan ett datum, t.ex. { years: 4, days: 112, totalDays: 1573 } */
 export function queueTime(registeredAt: Date, now = new Date()) {
   const msPerDay = 86_400_000;

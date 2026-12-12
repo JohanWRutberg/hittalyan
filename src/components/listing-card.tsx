@@ -8,7 +8,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { useAnimateEntrance } from "@/lib/use-entrance";
 import type { Listing } from "@/generated/prisma/client";
 import { formatDate, formatNumber, formatVaning, formatYta, isRecent } from "@/lib/format";
-import { ChanceBar, ChanceChip } from "@/components/chance-meter";
+import { ChanceBar, ChanceChip, QueueStamp } from "@/components/chance-meter";
 import { ListingImages } from "@/components/listing-images";
 import { FavoriteButton } from "@/components/favorite-button";
 import { useHoveredListing } from "@/components/hovered-listing";
@@ -201,6 +201,7 @@ export function ListingCard({
             <>
               <ChanceChip userRegisteredAt={userRegisteredAt} userYears={userYears} listing={l} />
               {l.sokande != null && <p className="text-[11px] text-muted">{t("card.applicants", { count: l.sokande })}</p>}
+              <QueueStamp listing={l} />
             </>
           ) : (
             <p className="text-xs text-muted">

@@ -413,10 +413,13 @@
     "applicants": {
       "none": "none ahead of you",
       "some": "{count} ahead of you",
-      "longest": "longest {year}"
+      "longest": "longest {year}",
+      "atLeast": "at least {count} ahead of you"
     },
     "barApplicants": "The ticks are the applicants' queue times; the dot is yours.",
-    "barRange": "Similar apartments required {q1}–{q3}; the dot is your queue time."
+    "barRange": "Similar apartments required {q1}–{q3}; the dot is your queue time.",
+    "fetchedAt": "Queue times fetched from the agency {time}",
+    "refreshing": "Fetching current queue times from the agency…"
   },
   "watches": {
     "title": "Watches",

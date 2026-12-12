@@ -129,6 +129,25 @@ export function parseQueueDates(html: string): Date[] {
     .filter((d) => !Number.isNaN(d.getTime()));
 }
 
+/**
+ * Hämtar kötiderna för en enda annons, direkt från dess sida. För annonssidan hos
+ * oss, som vill ha dem färska. null om sidan inte gick att hämta – då ska det
+ * gamla värdet stå kvar med sin tidsstämpel, inte ersättas med "inga sökande".
+ */
+export async function fetchQueueDates(url: string): Promise<Date[] | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": USER_AGENT },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return null;
+    return parseQueueDates(await res.text());
+  } catch {
+    return null;
+  }
+}
+
 export function parseImages(html: string): string[] {
   // Innehållet är bara <picture>-element, inga nästlade <div>, så första
   // avslutande taggen är rätt gräns.
@@ -169,12 +188,16 @@ async function fetchDetail(listing: SourceListing, wantImages: boolean, wantQueu
 const RECHECK_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Hur ofta kötiderna för sökande hämtas om. De ändras medan folk söker, men
- * siffran vi visar är ett löpande maximum: den som har längst kötid söker tidigt
- * och värdet står sedan nästan still. Var sjätte timme räcker därför gott, och
- * håller lasten på deras server runt ett anrop varannan minut.
+ * Hur ofta kötiderna för sökande hämtas om i bakgrunden. De ändras medan folk
+ * söker. Var fjärde timme, med marginal under QUEUE_DATES_FRESH_MS (6 h) i
+ * chance.ts – äldre än så visas de inte alls. Med ~700 annonser blir det knappt
+ * tre anrop i minuten till deras server.
+ *
+ * Annonssidan hos oss hämtar dessutom om dem direkt när någon tittar, om de är
+ * äldre än tio minuter (se `refreshQueueDates`). Det är där siffran ska vara som
+ * färskast; i listan står hämtningstiden bredvid.
  */
-const QUEUE_DATES_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const QUEUE_DATES_MAX_AGE_MS = 4 * 60 * 60 * 1000;
 
 function needsImageFetch(known: KnownListing | undefined): boolean {
   if (!known) return true; // ny annons

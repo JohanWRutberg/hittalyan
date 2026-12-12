@@ -40,7 +40,53 @@ export interface ChanceSource {
   kotidSnitt: number | null;
   /** Kötider bland dem som faktiskt sökt, tidigast registreringsdatum först. */
   queueDates?: Date[];
+  /** När kötiderna hämtades. Visas bredvid bedömningen, så att man ser hur färsk den är. */
+  queueDatesAt?: Date | string | null;
 }
+
+/**
+ * Hur många kötider Bostadsförmedlingen visar per annons: de tre längsta. Har alla
+ * tre längre kötid än användaren vet vi alltså bara att det är *minst* tre före –
+ * det kan vara femtio. Visa aldrig "3 före dig" som en exakt siffra.
+ */
+export const PUBLISHED_TOP = 3;
+
+/**
+ * Äldre kötider än så här visas inte alls. Folk söker hela tiden, och en gammal
+ * "ingen före dig" kan ha blivit fel sedan dess. Hellre den historiska bedömningen
+ * (som inte påstår något om just den här kön) än en siffra som kan vara inaktuell.
+ *
+ * Måste ligga med marginal över hur ofta pollningen hämtar om dem
+ * (`QUEUE_DATES_MAX_AGE_MS` i sources/stockholm.ts), annars faller annonserna
+ * tillbaka strax innan de hämtas om.
+ */
+export const QUEUE_DATES_FRESH_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Annonsen med kötiderna borttagna om de är för gamla (se QUEUE_DATES_FRESH_MS).
+ * Körs på **servern** innan annonserna skickas till webbläsaren: avgörs det i
+ * webbläsaren kan serverns HTML och hydreringen landa på olika sidor av gränsen.
+ */
+export function withFreshQueueDates<T extends { queueDates: Date[]; queueDatesAt: Date | null }>(l: T, now = Date.now()): T {
+  if (!l.queueDates.length) return l;
+  if (l.queueDatesAt && now - l.queueDatesAt.getTime() <= QUEUE_DATES_FRESH_MS) return l;
+  return { ...l, queueDates: [] };
+}
+
+/**
+ * Hur gamla kötiderna får vara innan annonssidan hämtar om dem direkt från
+ * förmedlingen. Tio minuter håller siffran nära deras egen sida, och gör att en
+ * populär annons ger högst sex anrop i timmen till dem, hur många som än tittar.
+ */
+export const LIVE_REFRESH_MS = 10 * 60 * 1000;
+
+/** Är kötiderna så gamla att annonssidan ska hämta om dem? */
+export const needsLiveRefresh = (queueDatesAt: Date | null, now = Date.now()) =>
+  !queueDatesAt || now - queueDatesAt.getTime() > LIVE_REFRESH_MS;
+
+/** Vet vi bara att det är minst så här många före? Se PUBLISHED_TOP. */
+export const aheadIsMinimum = (ahead: number, queueDates: Date[]) =>
+  ahead > 0 && ahead === queueDates.length && queueDates.length >= PUBLISHED_TOP;
 
 /**
  * Hur många av de kända sökande som har längre kötid än användaren.
@@ -53,7 +99,8 @@ export function applicantsAhead(queueDates: Date[], userRegisteredAt: Date): num
 /**
  * Bedömning utifrån dem som faktiskt sökt annonsen. Förmedlingen publicerar bara
  * de tre längsta kötiderna, så vi kan inte räkna fram en exakt placering – men vi
- * vet om användaren slår dem eller inte, vilket är det som avgör.
+ * vet om användaren slår dem eller inte, vilket är det som avgör. Den exakta
+ * placeringen visar förmedlingen bara för den sökande själv, inloggad hos dem.
  *
  * Det här är ett bättre mått än historiken: den beskriver liknande lägenheter som
  * förmedlats tidigare, inte den kö som bildats kring just den här bostaden. En

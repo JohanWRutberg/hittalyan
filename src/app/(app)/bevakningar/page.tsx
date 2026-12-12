@@ -12,7 +12,7 @@ import { HoveredListingProvider } from "@/components/hovered-listing";
 import { ProGate } from "@/components/pro-gate";
 import { describePlan, planState } from "@/lib/plan";
 import { formatDate } from "@/lib/format";
-import { queueYears } from "@/lib/chance";
+import { queueYears, withFreshQueueDates } from "@/lib/chance";
 import type { Locale } from "@/i18n/config";
 import { marketOf } from "@/lib/markets";
 
@@ -133,7 +133,8 @@ export default async function WatchesPage({ searchParams }: PageProps<"/bevaknin
               {favorites.map((f, i) => (
                 <div key={f.id} className={f.listing.active ? "" : "opacity-60"}>
                   <ListingCard
-                    listing={f.listing}
+                    // Inga inaktuella kötider till webbläsaren (se chance.ts).
+                    listing={withFreshQueueDates(f.listing)}
                     index={i}
                     userRegisteredAt={dateByMarket.get(f.listing.market) ?? null}
                     userYears={yearsByMarket.get(f.listing.market) ?? null}

@@ -25,6 +25,7 @@ import { parseSorts, sortsToOrderBy } from "@/lib/sort";
 import { groupIdentical } from "@/lib/identical";
 import { cookies } from "next/headers";
 import { hasSearch, parseSavedSearch, savedSearchCookie, searchQueryOf } from "@/lib/saved-search";
+import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta.pages");
@@ -179,9 +180,6 @@ export default async function ListingsPage({ searchParams }: PageProps<"/lagenhe
  * med sidbläddring. Filter, sortering, karta, chans och bevakningar kräver inloggning,
  * och eventuella filter-/sorteringsparametrar i adressen ignoreras här.
  */
-/** Utloggade ser annonser först efter så här många timmar (PUBLIC_DELAY_HOURS, standard 24). */
-const PUBLIC_DELAY_HOURS = Math.max(0, Number(process.env.PUBLIC_DELAY_HOURS ?? 24) || 0);
-
 async function PublicListings({ sp, market }: { sp: SearchParams; market: Market }) {
   const t = await getTranslations("listings");
   const tc = await getTranslations("common");

@@ -15,7 +15,8 @@
       "register": "Create account",
       "contact": "Contact",
       "about": "About us",
-      "disclaimer": "Disclaimer"
+      "disclaimer": "Disclaimer",
+      "listing": "Apartment"
     }
   },
   "common": {
@@ -232,7 +233,16 @@
     },
     "onlyFavorites": "Favourites",
     "noFavorites": "You have no saved favourites in this queue yet. Tap the heart on a card to save it.",
-    "favoritesExpired": "Dimmed favourites can no longer be applied for — the agency has removed the listing."
+    "favoritesExpired": "Dimmed favourites can no longer be applied for — the agency has removed the listing.",
+    "detail": {
+      "back": "All apartments",
+      "apply": "Go to the listing at {source}",
+      "applyHint": "You register your interest with the housing agency, on their own site.",
+      "inactive": "This listing is no longer active. It has expired or been removed by the housing agency.",
+      "map": "Location",
+      "lockedTitle": "This listing is new",
+      "lockedText": "Log in to see it right away. Without an account, new listings appear with {delay} delay."
+    }
   },
   "filters": {
     "title": "Filter",
@@ -734,7 +744,10 @@
     "footer": "You are receiving this email because you have a watch on",
     "manage": "Manage watches",
     "perMonth": "/month",
-    "source": "This listing comes from {source}."
+    "source": "This listing comes from {source}.",
+    "view": "View apartment",
+    "sourceLinkSingle": "Straight to the listing at",
+    "sourceLinkMulti": "Straight to the agency's listings:"
   },
   "pushMsg": {
     "single": "New apartment: {address}",

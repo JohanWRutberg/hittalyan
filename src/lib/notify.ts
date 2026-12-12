@@ -7,8 +7,16 @@ import { formatDate, formatKr, formatRum, formatVaning, formatYta } from "@/lib/
 import { translatorFor, localeOf } from "@/i18n/messages";
 import type { Locale } from "@/i18n/config";
 import { marketInfo, marketOf } from "@/lib/markets";
+import { listingPath } from "@/lib/listing-page";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+/**
+ * Annonsens sida hos oss. Mail och push leder hit, inte direkt till förmedlingen,
+ * så att den som klickar landar på hittalyan.se. Förmedlingens annons nås därifrån,
+ * och i mailet dessutom via en diskret länk allra längst ned.
+ */
+const listingUrl = (l: Listing) => `${appUrl}${listingPath(l.id)}`;
 
 let vapidReady = false;
 function ensureVapid() {
@@ -98,15 +106,25 @@ function renderEmailHtml(watch: Watch, listings: Listing[], locale: Locale) {
       (l) => `
       <tr>
         <td style="padding:14px 16px;border-top:1px solid #e6eef2">
-          <a href="${escapeHtml(l.url)}" style="font-weight:600;color:#0f766e;text-decoration:none;font-size:16px">${escapeHtml(listingTitle(l))}</a>
+          <a href="${escapeHtml(listingUrl(l))}" style="font-weight:600;color:#0f766e;text-decoration:none;font-size:16px">${escapeHtml(listingTitle(l))}</a>
           <div style="color:#475569;font-size:14px;margin-top:4px">${escapeHtml(listingSummary(l, locale, t("email.perMonth")))}</div>
           <div style="color:#94a3b8;font-size:12px;margin-top:4px">${l.nyproduktion ? `${escapeHtml(t("email.newBuild"))} · ` : ""}${escapeHtml(l.koNamn ?? "")}${
             l.annonseradTill ? ` · ${escapeHtml(t("email.lastDay", { date: formatDate(l.annonseradTill, locale) }))}` : ""
           }</div>
+          <div style="margin-top:10px"><a href="${escapeHtml(listingUrl(l))}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-size:13px;font-weight:600;padding:7px 14px;border-radius:8px">${escapeHtml(t("email.view"))}</a></div>
         </td>
       </tr>`,
     )
     .join("");
+
+  // Förmedlingens egen annons, för den som vill gå dit direkt. Medvetet liten och
+  // blek, och sist i mailet: knappen ovan till vår sida är vägen vi vill att man tar.
+  const sourceLinks = listings
+    .map(
+      (l) =>
+        `<a href="${escapeHtml(l.url)}" style="color:#cbd5e1;text-decoration:underline">${escapeHtml(listings.length === 1 ? source : l.gatuadress)}</a>`,
+    )
+    .join(" · ");
 
   const heading =
     listings.length === 1
@@ -129,6 +147,9 @@ function renderEmailHtml(watch: Watch, listings: Listing[], locale: Locale) {
         <a href="${appUrl}/bevakningar" style="color:#0f766e">${escapeHtml(t("email.manage"))}</a>
       </div>
     </div>
+    <p style="margin:16px 0 0;text-align:center;font-size:11px;line-height:1.5;color:#cbd5e1">${escapeHtml(
+      t(listings.length === 1 ? "email.sourceLinkSingle" : "email.sourceLinkMulti"),
+    )} ${sourceLinks}</p>
   </div>
 </body></html>`;
 }
@@ -144,7 +165,7 @@ export async function sendWatchEmail(to: string, watch: Watch, listings: Listing
     to,
     subject,
     html: renderEmailHtml(watch, listings, locale),
-    preview: listings.map((l) => `  - ${listingTitle(l)} ${l.url}`).join("\n"),
+    preview: listings.map((l) => `  - ${listingTitle(l)} ${listingUrl(l)}`).join("\n"),
   });
 }
 
@@ -164,7 +185,7 @@ export async function sendWatchPush(subs: PushSub[], watch: Watch, listings: Lis
         ? t("pushMsg.single", { address: `${first.gatuadress}, ${first.stadsdel}` })
         : t("pushMsg.multi", { count: listings.length, name: watch.name }),
     body: `${queue} · ${listings.length === 1 ? listingSummary(first, locale, t("email.perMonth")) : listings.map((l) => l.gatuadress).slice(0, 4).join(", ")}`,
-    url: listings.length === 1 ? first.url : `${appUrl}/lagenheter`,
+    url: listings.length === 1 ? listingUrl(first) : `${appUrl}/lagenheter`,
     tag: `watch-${watch.id}`,
   });
 

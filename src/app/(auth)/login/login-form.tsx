@@ -8,7 +8,7 @@ import { signIn } from "@/lib/auth-client";
 import { FadeIn } from "@/components/motion";
 import { usePageLoading } from "@/lib/page-loading";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next: string }) {
   const t = useTranslations("auth");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function LoginForm() {
       return;
     }
     setNavigating(true);
-    router.push("/lagenheter");
+    router.push(next);
     router.refresh();
   }
 

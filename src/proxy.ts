@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import { safeNext } from "@/lib/listing-page";
 
 /** Sidor som kräver inloggning. /lagenheter är öppen i begränsat läge. */
 const PROTECTED = ["/bevakningar", "/konto", "/pro", "/admin", "/kontakt"];
@@ -14,7 +15,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (cookie && (pathname === "/login" || pathname === "/register" || pathname === "/glomt-losenord")) {
-    return NextResponse.redirect(new URL("/lagenheter", request.url));
+    // Redan inloggad: vidare dit inloggningen skulle ha lett, t.ex. annonsen i ett mail.
+    return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")) ?? "/lagenheter", request.url));
   }
   return NextResponse.next();
 }

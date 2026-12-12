@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { safeNext } from "@/lib/listing-page";
 import { LoginForm } from "./login-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -7,6 +8,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("login") };
 }
 
-export default function LoginPage() {
-  return <LoginForm />;
+/** `?next=` tar tillbaka den som loggar in dit hen var, t.ex. annonsen i ett mail. */
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { next } = await searchParams;
+  return <LoginForm next={safeNext(next) ?? "/lagenheter"} />;
 }

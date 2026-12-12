@@ -15,7 +15,8 @@
       "register": "Skapa konto",
       "contact": "Kontakt",
       "about": "Om oss",
-      "disclaimer": "Ansvarsfriskrivning"
+      "disclaimer": "Ansvarsfriskrivning",
+      "listing": "Lägenhet"
     }
   },
   "common": {
@@ -232,7 +233,16 @@
     },
     "onlyFavorites": "Favoriter",
     "noFavorites": "Du har inga sparade favoriter i den här kön än. Tryck på hjärtat på ett kort för att spara det.",
-    "favoritesExpired": "Nedtonade favoriter går inte längre att söka — annonsen har tagits bort hos förmedlingen."
+    "favoritesExpired": "Nedtonade favoriter går inte längre att söka — annonsen har tagits bort hos förmedlingen.",
+    "detail": {
+      "back": "Alla lägenheter",
+      "apply": "Till annonsen hos {source}",
+      "applyHint": "Intresseanmälan görs hos förmedlingen, i deras egen tjänst.",
+      "inactive": "Annonsen är inte längre aktiv. Den har gått ut eller tagits bort av förmedlingen.",
+      "map": "Läge",
+      "lockedTitle": "Den här annonsen är ny",
+      "lockedText": "Logga in för att se den direkt. Utan konto syns nya annonser med {delay} fördröjning."
+    }
   },
   "filters": {
     "title": "Filter",
@@ -734,7 +744,10 @@
     "footer": "Du får detta mail eftersom du har en bevakning på",
     "manage": "Hantera bevakningar",
     "perMonth": "/mån",
-    "source": "Annonsen kommer från {source}."
+    "source": "Annonsen kommer från {source}.",
+    "view": "Visa lägenheten",
+    "sourceLinkSingle": "Direkt till annonsen hos",
+    "sourceLinkMulti": "Direkt till förmedlingens annonser:"
   },
   "pushMsg": {
     "single": "Ny lägenhet: {address}",

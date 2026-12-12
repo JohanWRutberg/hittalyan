@@ -153,6 +153,7 @@ src/app/
   page.tsx              Startsida (marknadsföring)
   (app)/                Inloggat läge, delad meny
     lagenheter/         Listan (öppen även utloggad, se nedan)
+    lagenheter/[id]/    En enskild annons, dit mail och push leder
     bevakningar/        Sparade filter, kräver Pro
     konto/ pro/ admin/
     kontakt/            Kontaktformulär, kräver inloggning
@@ -550,6 +551,22 @@ Det är därför hjärtat på kortet och hjärtat på kartans markör ändras i 
 Kartan bygger **inte** om sina markörer när en favorit ändras – de kan vara 1 500 – utan
 lägger till eller tar bort hjärtat på just de markörer det gäller, precis som
 hover-markeringen fungerar.
+
+## Annonssidan
+
+`/lagenheter/<id>` visar en enskild annons med bilder, nyckeltal, chans, karta och en
+knapp till förmedlingens annons. **Mail och push länkar hit, inte till förmedlingen**,
+så att klicken landar på hittalyan.se. Förmedlingens länk finns kvar i mailet, men liten
+och blek allra längst ned. Adressen byggs av `listingPath()` i `src/lib/listing-page.ts`,
+som kodar id:t (kolonet i `stockholm:123`).
+
+- **Utloggade får samma fördröjning som i listan.** Är annonsen yngre än
+  `PUBLIC_DELAY_HOURS` visas bara en inloggningsruta – inte ens adressen, inte heller i
+  sidans titel – annars hade sidan varit en väg runt strypningen.
+- Inloggningen tar `?next=` och skickar tillbaka till annonsen efteråt. `safeNext()`
+  släpper bara igenom adresser på den egna sajten, så att inloggningen inte blir en
+  öppen omdirigering.
+- Annonskorten i listan länkar fortfarande direkt till förmedlingen.
 
 ## Cookies och statistik
 

@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { dayAgo, formatDate, formatDateTime } from "@/lib/format";
-import { RunPollButton, UserActions } from "@/components/admin-client";
+import { RunPollButton, TestPushButton, UserActions } from "@/components/admin-client";
 import { FadeIn } from "@/components/motion";
 import { describePlan, planState } from "@/lib/plan";
 import type { Locale } from "@/i18n/config";
@@ -70,7 +70,10 @@ export default async function AdminPage() {
           <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted">{t("lead")}</p>
         </div>
-        <RunPollButton />
+        <div className="flex flex-wrap items-center gap-3">
+          <TestPushButton />
+          <RunPollButton />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">

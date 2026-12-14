@@ -759,6 +759,14 @@
       "ok": "OK",
       "failed": "Fel",
       "undelivered": "Ej levererade"
+    },
+    "testPush": {
+      "button": "Skicka testnotis till mig",
+      "sending": "Skickar…",
+      "sent": "Skickad till {count, plural, =1 {en enhet} other {# enheter}}: {address}",
+      "noListing": "Hittade ingen aktiv tvåa i Stockholm med bilder.",
+      "noSubs": "Du har inga push-prenumerationer. Slå på notiser på telefonen först.",
+      "failed": "Notisen gick inte fram."
     }
   },
   "errors": {

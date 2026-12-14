@@ -13,6 +13,7 @@ import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
 import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
+import { sendTestPush } from "@/lib/notify";
 
 export type ActionState = { error?: string; ok?: boolean; summary?: string } | undefined;
 
@@ -183,4 +184,28 @@ export async function adminRunPoll(): Promise<ActionState> {
   } catch (e) {
     return { error: (e as Error).message };
   }
+}
+
+/**
+ * TILLFÄLLIG – för inspelningen av reklamfilmen, tas bort efteråt.
+ * Skickar en riktig push-notis till den inloggade adminens egna enheter, om den
+ * nyaste aktiva tvåan i Stockholm med bilder – helst på Södermalm, som i manuset.
+ */
+export async function adminSendTestPush(): Promise<ActionState> {
+  const session = await requireAdmin();
+  const base = { market: "stockholm", active: true, antalRum: 2, images: { isEmpty: false } };
+  const newest = { annonseradFran: "desc" as const };
+  const listing =
+    (await prisma.listing.findFirst({ where: { ...base, stadsdel: { contains: "Södermalm" } }, orderBy: newest })) ??
+    (await prisma.listing.findFirst({ where: base, orderBy: newest }));
+  const t = await getTranslations("admin.testPush");
+  if (!listing) return { error: t("noListing") };
+  const [subs, user] = await Promise.all([
+    prisma.pushSubscription.findMany({ where: { userId: session.user.id } }),
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { locale: true } }),
+  ]);
+  if (!subs.length) return { error: t("noSubs") };
+  const result = await sendTestPush(subs, listing, user?.locale);
+  if (!result.ok) return { error: result.error ?? t("failed") };
+  return { ok: true, summary: t("sent", { count: subs.length, address: `${listing.gatuadress}, ${listing.stadsdel}` }) };
 }

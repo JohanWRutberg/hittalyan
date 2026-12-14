@@ -759,6 +759,14 @@
       "ok": "OK",
       "failed": "Error",
       "undelivered": "Undelivered"
+    },
+    "testPush": {
+      "button": "Send me a test notification",
+      "sending": "Sending…",
+      "sent": "Sent to {count, plural, =1 {one device} other {# devices}}: {address}",
+      "noListing": "Found no active two-room apartment in Stockholm with images.",
+      "noSubs": "You have no push subscriptions. Turn on notifications on your phone first.",
+      "failed": "The notification was not delivered."
     }
   },
   "errors": {

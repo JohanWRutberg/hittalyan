@@ -172,22 +172,38 @@ export async function sendWatchEmail(to: string, watch: Watch, listings: Listing
 // ---------- Web Push ----------
 
 export async function sendWatchPush(subs: PushSub[], watch: Watch, listings: Listing[], rawLocale?: string | null): Promise<DeliveryResult> {
-  if (!ensureVapid()) return failed("VAPID-nycklar saknas");
-  if (!subs.length) return failed("Inga push-prenumerationer");
+  return deliverPush(subs, pushPayload({ market: watch.market, name: watch.name, tag: `watch-${watch.id}` }, listings, rawLocale));
+}
+
+/**
+ * TILLFÄLLIG – för inspelningen av reklamfilmen, tas bort efteråt.
+ * Skickar en notis om en annons till en admins egna enheter, med exakt samma
+ * utseende som en riktig bevakningsnotis, så att den kan filmas på telefonen.
+ */
+export async function sendTestPush(subs: PushSub[], listing: Listing, rawLocale?: string | null): Promise<DeliveryResult> {
+  return deliverPush(subs, pushPayload({ market: listing.market, name: "", tag: "test" }, [listing], rawLocale));
+}
+
+function pushPayload(source: { market: string; name: string; tag: string }, listings: Listing[], rawLocale?: string | null) {
   const locale = localeOf(rawLocale);
   const t = translatorFor(locale);
   const first = listings[0];
   // Vilken kö annonsen gäller, så att notisen går att placera direkt.
-  const queue = marketInfo(marketOf(watch.market)).short;
-  const payload = JSON.stringify({
+  const queue = marketInfo(marketOf(source.market)).short;
+  return JSON.stringify({
     title:
       listings.length === 1
         ? t("pushMsg.single", { address: `${first.gatuadress}, ${first.stadsdel}` })
-        : t("pushMsg.multi", { count: listings.length, name: watch.name }),
+        : t("pushMsg.multi", { count: listings.length, name: source.name }),
     body: `${queue} · ${listings.length === 1 ? listingSummary(first, locale, t("email.perMonth")) : listings.map((l) => l.gatuadress).slice(0, 4).join(", ")}`,
     url: listings.length === 1 ? listingUrl(first) : `${appUrl}/lagenheter`,
-    tag: `watch-${watch.id}`,
+    tag: source.tag,
   });
+}
+
+async function deliverPush(subs: PushSub[], payload: string): Promise<DeliveryResult> {
+  if (!ensureVapid()) return failed("VAPID-nycklar saknas");
+  if (!subs.length) return failed("Inga push-prenumerationer");
 
   let anyOk = false;
   const errors: string[] = [];

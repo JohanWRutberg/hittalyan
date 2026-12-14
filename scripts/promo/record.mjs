@@ -1,0 +1,282 @@
+/**
+ * Spelar in scen 1–7 i reklamfilmen, en mp4 per scen i ~/Movies/hittalyan-reklamfilm.
+ *
+ *   PROMO_DEMO_PASSWORD=… node scripts/promo/record.mjs          alla scener
+ *   PROMO_DEMO_PASSWORD=… node scripts/promo/record.mjs 3 5      bara scen 3 och 5
+ *
+ * Förutsätter en lokal server på :3000, startad utan mail- och push-nycklar:
+ *   RESEND_API_KEY= VAPID_PRIVATE_KEY= npx next start
+ * och demokontot (Sara Lind, Pro, kötid 2018) i den lokala databasen.
+ *
+ * Scenerna spelas in med marginal före och efter. Klippningen görs i CapCut.
+ */
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { BASE, launch, record, settle, sleep, swipe, tap, type } from "./lib.mjs";
+
+/** Filtret i manuset. Nacka gav 6–7 tvåor med balkong och bilder i december 2026. */
+const FILTER = { kommun: "Nacka", rum: "2", maxHyra: "12000" };
+const WATCH_NAME = "2:a Nacka med balkong";
+/**
+ * Samma filter som adress. Varje scen startar en ny webbläsare utan den sparade
+ * sökningen, så scen 6 och 7 får filtret direkt i adressen.
+ */
+const FILTER_QUERY = `kommuner=${FILTER.kommun}&minRum=${FILTER.rum}&maxRum=${FILTER.rum}&maxHyra=${FILTER.maxHyra}&balkong=on`;
+
+const scenes = {
+  /** Någon uppdaterar en suddig lista om och om igen. Ren grafik, ingen sajt. */
+  async 1({ page }) {
+    await page.goto(pathToFileURL(join(import.meta.dirname, "scen1.html")).href);
+    await sleep(300);
+    await record(page, "scen1-uppdatera", async () => {
+      for (let i = 0; i < 3; i++) {
+        await page.evaluate(() => window.pull(1050));
+        await sleep(120);
+      }
+    }, { lead: 300, tail: 400 });
+  },
+
+  /** Laddningshuset, stort, mitt på en mörk skärm. Samma SVG och animation som sajten. */
+  async 2({ page }) {
+    await page.goto(`${BASE}/om-oss`);
+    await settle(page, 800);
+    await record(page, "scen2-laddningshuset", async () => {
+      await page.evaluate(() => {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:var(--color-canvas, #0d1218)";
+        wrap.innerHTML = `
+          <span style="position:relative;display:grid;place-items:center;width:62vw;height:62vw">
+            <span class="bl-halo" style="position:absolute;inset:0;border-radius:999px;background:var(--color-accent-soft);filter:blur(28px)"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+                 class="text-accent" style="position:relative;width:44vw;height:44vw;overflow:visible">
+              <path class="bl-outline" pathLength="1" d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+              <path class="bl-outline bl-wing" pathLength="1" d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+              <path class="bl-light" style="--i:0" d="M14 21v-3a2 2 0 0 0-4 0v3" />
+              <path class="bl-light" style="--i:1" d="M10 12h4" />
+              <path class="bl-light" style="--i:2" d="M10 8h4" />
+            </svg>
+          </span>`;
+        document.body.appendChild(wrap);
+      });
+      await sleep(5800); // två varv av animationen; klipp det som passar
+    }, { lead: 200, tail: 200 });
+  },
+
+  /** Startsidan och mosaikkartan: de fem köerna tänds en i taget. */
+  async 3({ page }) {
+    await page.goto(`${BASE}/`);
+    await settle(page, 1500);
+    const map = page.locator("svg.w-28").first();
+    const order = await probeAreas(page, map);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await sleep(500);
+    await record(page, "scen3-startsidan", async () => {
+      await sleep(900);
+      const box = await map.boundingBox();
+      const vp = page.viewportSize();
+      await swipe(page, box.y + box.height / 2 - vp.height / 2, 1500);
+      await sleep(500);
+      // Första trycket pekar ut kön, rubriken säger vilken.
+      await tapAreas(page, map, order, 650);
+      await sleep(1200);
+    });
+  },
+
+  /**
+   * Närbild av mosaikkartan. På en telefon är kartan bara 112 punkter bred, för
+   * liten för film, så den ritas större här. Annars samma tryck som i scen 3.
+   */
+  async "3b"({ page }) {
+    await page.goto(`${BASE}/`);
+    await settle(page, 1500);
+    const map = page.locator("svg.w-28").first();
+    const order = await probeAreas(page, map);
+    await map.evaluate((svg) => {
+      // Kartan över köknapparna i stället för bredvid, och stor.
+      svg.parentElement.style.flexDirection = "column";
+      svg.style.width = "250px";
+      svg.scrollIntoView({ block: "center" });
+    });
+    await sleep(900);
+    await record(page, "scen3b-mosaiken", async () => {
+      await tapAreas(page, map, order, 700);
+      await sleep(1500);
+    });
+  },
+
+  /** Listan med karta: scroll genom korten, sedan in på kartan. */
+  async 4({ page, context }) {
+    await context.clearCookies({ name: "hl_search_stockholm" });
+    await page.goto(`${BASE}/lagenheter`);
+    await settle(page, 3500);
+    await record(page, "scen4-listan", async () => {
+      await sleep(700);
+      await tap(page, page.getByRole("button", { name: "Zoom in" }), { after: 500 });
+      await tap(page, page.getByRole("button", { name: "Zoom in" }), { after: 900 });
+      await swipe(page, 900, 1800);
+      await sleep(500);
+      await swipe(page, 1100, 2000);
+      await sleep(600);
+    });
+  },
+
+  /** Filtret: Nacka, 2 rum, max 12 000 kr, balkong – och träffarna. */
+  async 5({ page, context }) {
+    await context.clearCookies({ name: "hl_search_stockholm" });
+    await page.goto(`${BASE}/lagenheter`);
+    await settle(page, 3500);
+    // Börja med filterraden i bild, utan att kartan försvinner helt.
+    await page.evaluate(() => window.scrollTo(0, 420));
+    await sleep(800);
+    await record(page, "scen5-filter", async () => {
+      await tap(page, page.getByText("Filter", { exact: true }).first(), { after: 700 });
+      const form = page.locator("form").filter({ has: page.locator('input[name="kommuner"]') });
+      await tap(page, form.getByRole("button", { name: "Alla kommuner" }), { after: 400 });
+      // Sökrutan finns bara när listan är lång; Stockholm har ett tjugotal kommuner.
+      const search = form.getByPlaceholder("Sök…");
+      if (await search.isVisible()) await type(page, search, FILTER.kommun, 90);
+      await sleep(300);
+      await tap(page, form.getByRole("button", { name: new RegExp(`^${FILTER.kommun}\\b`) }).first(), { after: 500 });
+      await tap(page, form.getByRole("button", { name: "Stäng" }).first(), { after: 400 });
+      await tap(page, form.locator('input[name="minRum"]'));
+      await type(page, form.locator('input[name="minRum"]'), FILTER.rum);
+      await tap(page, form.locator('input[name="maxRum"]'));
+      await type(page, form.locator('input[name="maxRum"]'), FILTER.rum);
+      await tap(page, form.locator('input[name="maxHyra"]'));
+      await type(page, form.locator('input[name="maxHyra"]'), FILTER.maxHyra);
+      await page.keyboard.press("Tab").catch(() => undefined);
+      await tap(page, form.getByText("Balkong", { exact: true }), { after: 400 });
+      await tap(page, form.getByRole("button", { name: "Visa lägenheter" }), { after: 300 });
+      await settle(page, 2500);
+    });
+  },
+
+  /**
+   * Chansmätaren på den träff där demokontots kötid räcker bäst. Bedömningen är
+   * ärlig – den visar det sajten faktiskt säger – men filmen visar en annons där
+   * svaret är bra.
+   */
+  async 6({ page }) {
+    await page.goto(`${BASE}/lagenheter?${FILTER_QUERY}`);
+    await settle(page, 3500);
+    const chip = page.getByText(/^(Utmärkt|Mycket god|God) chans$/).first();
+    const box = await chip.boundingBox();
+    if (!box) throw new Error("Ingen träff med god chans – byt filter eller ködatum");
+    const vp = page.viewportSize();
+    // Börja med bilden på kortet i bild, och scrolla ned så att chansen hamnar mitt på skärmen.
+    await page.evaluate((y) => window.scrollTo(0, y), Math.max(box.y - vp.height * 0.55 - 240, 0));
+    await sleep(900);
+    await record(page, "scen6-chansen", async () => {
+      await sleep(1200);
+      await swipe(page, 130, 1400);
+      await sleep(2600);
+    });
+  },
+
+  /** Bevaka: formuläret fylls i med sökningen, får ett namn och sparas. */
+  async 7({ page }) {
+    await page.goto(`${BASE}/lagenheter?${FILTER_QUERY}`);
+    await settle(page, 3500);
+    await page.evaluate(() => window.scrollTo(0, 420));
+    await sleep(800);
+    await record(page, "scen7-bevaka", async () => {
+      await tap(page, page.getByRole("link", { name: /Bevaka/ }).first(), { after: 300 });
+      await page.waitForURL(/bevakningar\/ny/);
+      await settle(page, 1200);
+      const name = page.locator("input#name");
+      await tap(page, name);
+      await type(page, name, WATCH_NAME, 65);
+      await sleep(400);
+      await swipe(page, 900, 1600);
+      await tap(page, page.getByRole("button", { name: /Skapa bevakning/ }), { after: 300 });
+      await settle(page, 2200);
+    });
+  },
+};
+
+/** Mitten av ett områdes synliga rutor i mosaiken – där tummen ska träffa. */
+async function areaCenter(area) {
+  return area.evaluate((g) => {
+    const rects = [...g.querySelectorAll("rect.mosaic-tile")].map((r) => r.getBoundingClientRect());
+    const xs = rects.map((r) => r.x + r.width / 2);
+    const ys = rects.map((r) => r.y + r.height / 2);
+    // Närmast medelpunkten, så att punkten alltid ligger på en egen ruta.
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    let best = 0;
+    rects.forEach((_, i) => {
+      if (Math.hypot(xs[i] - mx, ys[i] - my) < Math.hypot(xs[best] - mx, ys[best] - my)) best = i;
+    });
+    return { x: xs[best], y: ys[best] };
+  });
+}
+
+/** Ordningen köerna tänds i. Stockholm först, eftersom filmen handlar om Stockholm. */
+const AREA_ORDER = ["Stockholm", "Uppsala", "Väst", "Syd"];
+
+/**
+ * Tar reda på vilket område i mosaiken som är vilken kö, genom att trycka på dem
+ * en gång och läsa rubriken ovanför kartan. Görs före inspelningen; sidan laddas
+ * om efteråt så att kartan börjar från början.
+ */
+async function probeAreas(page, map) {
+  const areas = map.locator("g.cursor-pointer");
+  const count = await areas.count();
+  const card = map.locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]");
+  const heading = card.locator("p").first();
+  // Ett tryck utanför skärmen gör ingenting, så kartan måste synas först.
+  await map.evaluate((svg) => svg.scrollIntoView({ block: "center" }));
+  await sleep(300);
+  const found = [];
+  let previous = await heading.innerText();
+  for (let i = 1; i < count; i++) {
+    const { x, y } = await areaCenter(areas.nth(i));
+    await page.touchscreen.tap(x, y);
+    // Vänta tills rubriken bytts, annars läses förra områdets namn.
+    for (let tries = 0; tries < 30 && (await heading.innerText()) === previous; tries++) await sleep(50);
+    previous = await heading.innerText();
+    const rank = AREA_ORDER.findIndex((n) => previous.includes(n));
+    found.push({ i, rank: rank === -1 ? AREA_ORDER.length : rank });
+  }
+  await page.reload();
+  await settle(page, 1500);
+  return found.sort((a, b) => a.rank - b.rank).map((f) => f.i);
+}
+
+async function tapAreas(page, map, order, after) {
+  const areas = map.locator("g.cursor-pointer");
+  // Den rikstäckande kön (HomeQ) är första gruppen och täcker hela landet; den tas sist.
+  for (const i of order) {
+    const { x, y } = await areaCenter(areas.nth(i));
+    await tapPoint(page, x, y);
+    await sleep(after);
+  }
+  // HomeQ: tryck högt upp i landet, där inga andra områden ligger.
+  const box = await map.boundingBox();
+  await tapPoint(page, box.x + box.width * 0.62, box.y + box.height * 0.12);
+}
+
+async function tapPoint(page, x, y) {
+  await page.evaluate(([x, y]) => {
+    const d = document.getElementById("promo-touch");
+    d.style.left = `${x}px`;
+    d.style.top = `${y}px`;
+    d.classList.add("on");
+  }, [x, y]);
+  await sleep(260);
+  await page.touchscreen.tap(x, y);
+  await sleep(250);
+  await page.evaluate(() => document.getElementById("promo-touch")?.classList.remove("on"));
+}
+
+const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(scenes);
+for (const n of wanted) {
+  const scene = scenes[n];
+  if (!scene) throw new Error(`Okänd scen: ${n}`);
+  const session = await launch({ login: n !== "1" });
+  try {
+    await scene(session);
+  } finally {
+    await session.browser.close();
+  }
+}

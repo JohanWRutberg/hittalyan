@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="sv">
+<!--
+  Scen 1 i reklamfilmen: någon drar ned för att uppdatera en annonslista, om och
+  om igen, utan att något nytt dyker upp. Listan är påhittad och suddig med flit:
+  ingen förmedling ska gå att känna igen. Spelas in av record.mjs.
+-->
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg: #0e141b; --card: #18212b; --line: #243140; --muted: #3a4a5c; --soft: #2b394a; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  .screen { position: absolute; inset: 0; }
+  .bar { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--line); background: #131b24; position: relative; z-index: 2; }
+  .bar .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--soft); }
+  .bar .title { width: 140px; height: 14px; border-radius: 7px; background: var(--muted); }
+  .spinner { position: absolute; left: 50%; top: 84px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%;
+    border: 3px solid var(--soft); border-top-color: #8aa0b6; opacity: 0; z-index: 1; }
+  .list { padding: 16px; display: grid; gap: 14px; filter: blur(3.5px); will-change: transform; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; gap: 12px; }
+  .img { width: 104px; height: 84px; border-radius: 10px; background: linear-gradient(135deg, #2c3b4d, #223040); flex: none; }
+  .lines { flex: 1; display: grid; gap: 9px; align-content: start; padding-top: 4px; }
+  .l { height: 11px; border-radius: 6px; background: var(--muted); }
+  .l.w1 { width: 85%; } .l.w2 { width: 55%; background: var(--soft); } .l.w3 { width: 70%; background: var(--soft); }
+  .stamp { position: absolute; left: 0; right: 0; top: 76px; text-align: center; color: #6f8296; font-size: 13px; opacity: 0; z-index: 1; filter: blur(1.5px); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="bar"><div class="logo"></div><div class="title"></div></div>
+  <div class="spinner" id="spinner"></div>
+  <div class="list" id="list"></div>
+</div>
+<script>
+  const list = document.getElementById("list");
+  const shades = ["#2c3b4d", "#33414f", "#263445", "#2f3a46", "#2a3644", "#344352"];
+  for (let i = 0; i < 9; i++) {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `<div class="img" style="background:linear-gradient(135deg, ${shades[i % 6]}, #1f2b38)"></div>
+      <div class="lines"><div class="l w1"></div><div class="l w2"></div><div class="l w3"></div></div>`;
+    list.appendChild(c);
+  }
+
+  /**
+   * En dragning: listan följer tummen ned, snurran syns, och listan studsar
+   * tillbaka – likadan som förut. Tummen är samma markör som i övriga scener.
+   */
+  window.pull = (ms = 1100) =>
+    new Promise((done) => {
+      const spinner = document.getElementById("spinner");
+      const dot = document.getElementById("promo-touch");
+      const t0 = performance.now();
+      const down = 0.42, hold = 0.25;
+      const ease = (t) => 1 - Math.pow(1 - t, 3);
+      const step = (now) => {
+        const p = Math.min((now - t0) / ms, 1);
+        let y;
+        if (p < down) y = ease(p / down) * 120;
+        else if (p < down + hold) y = 120;
+        else y = 120 * (1 - ease((p - down - hold) / (1 - down - hold)));
+        list.style.transform = `translateY(${y}px)`;
+        spinner.style.opacity = Math.min(y / 70, 1);
+        spinner.style.transform = `rotate(${(now - t0) * 0.6}deg)`;
+        if (dot) {
+          dot.style.left = "58%";
+          dot.style.top = `${200 + (p < down + hold ? y * 1.6 : 192)}px`;
+          dot.classList.toggle("on", p < down + hold);
+        }
+        if (p < 1) requestAnimationFrame(step);
+        else done();
+      };
+      requestAnimationFrame(step);
+    });
+</script>
+</body>
+</html>

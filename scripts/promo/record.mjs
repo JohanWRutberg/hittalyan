@@ -1,15 +1,17 @@
 /**
- * Spelar in scen 1–7 i reklamfilmen, en mp4 per scen i ~/Movies/hittalyan-reklamfilm.
+ * Spelar in scen 1–8 i reklamfilmen, en mp4 per scen i ~/Movies/hittalyan-reklamfilm.
  *
- *   PROMO_DEMO_PASSWORD=… node scripts/promo/record.mjs          alla scener
- *   PROMO_DEMO_PASSWORD=… node scripts/promo/record.mjs 3 5      bara scen 3 och 5
+ *   node scripts/promo/record.mjs          alla scener
+ *   node scripts/promo/record.mjs 3 5      bara scen 3 och 5
  *
  * Förutsätter en lokal server på :3000, startad utan mail- och push-nycklar:
  *   RESEND_API_KEY= VAPID_PRIVATE_KEY= npx next start
- * och demokontot (Sara Lind, Pro, kötid 2018) i den lokala databasen.
+ * och demokontot (Sara Lind, Pro, kötid 2018) i den lokala databasen, med
+ * inloggningen i `.env.promo` (se lib.mjs).
  *
  * Scenerna spelas in med marginal före och efter. Klippningen görs i CapCut.
  */
+import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { BASE, launch, record, settle, sleep, swipe, tap, type } from "./lib.mjs";
@@ -190,6 +192,80 @@ const scenes = {
       await swipe(page, 900, 1600);
       await tap(page, page.getByRole("button", { name: /Skapa bevakning/ }), { after: 300 });
       await settle(page, 2200);
+    });
+  },
+  /**
+   * Notisen: skärmen vilar, en notis om annonsen från scen 6 glider in, och ett
+   * tryck öppnar annonssidan. Ingen telefon behövs – notisen ritas här, men
+   * texten räknas fram med samma funktion som en riktig notis (push-text.ts).
+   * Utseendet är neutralt med flit och härmar inget särskilt operativsystem.
+   */
+  async 8({ page }) {
+    await page.goto(`${BASE}/lagenheter?${FILTER_QUERY}`);
+    await settle(page, 3000);
+    // Samma annons som i scen 6: den där demokontots kötid räcker bäst.
+    const href = await page
+      .getByText(/^(Utmärkt|Mycket god|God) chans$/)
+      .first()
+      .evaluate((el) => {
+        let n = el;
+        while (n && !n.querySelector('a[href^="/lagenheter/"]')) n = n.parentElement;
+        return n?.querySelector('a[href^="/lagenheter/"]')?.getAttribute("href") ?? null;
+      });
+    if (!href) throw new Error("Hittade ingen annons med god chans");
+    const id = decodeURIComponent(href.split("/").pop());
+    const push = JSON.parse(
+      execFileSync("npx", ["tsx", join(import.meta.dirname, "push-text.ts"), id], { encoding: "utf8" }).trim().split("\n").pop(),
+    );
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await sleep(600);
+
+    await record(page, "scen8-notisen", async () => {
+      await sleep(500);
+      await page.evaluate((push) => {
+        const veil = document.createElement("div");
+        veil.style.cssText =
+          "position:fixed;inset:0;z-index:2147483645;background:rgba(6,10,14,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .5s ease";
+        const banner = document.createElement("a");
+        banner.id = "promo-banner";
+        banner.href = push.path;
+        banner.style.cssText =
+          "position:fixed;left:8px;right:8px;top:12px;z-index:2147483646;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;" +
+          "border-radius:22px;background:rgba(36,44,54,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 14px 44px rgba(0,0,0,.55);" +
+          "color:#fff;text-decoration:none;font-family:inherit;transform:translateY(-150%);transition:transform .6s cubic-bezier(.2,.9,.25,1.08)";
+        banner.innerHTML = `
+          <img src="/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px;flex:none;margin-top:2px">
+          <span style="flex:1;min-width:0;display:block">
+            <span style="display:flex;justify-content:space-between;font-size:12px;letter-spacing:.03em;color:rgba(255,255,255,.55)">
+              <span>HITTA LYAN</span><span>nu</span>
+            </span>
+            <span style="display:block;font-weight:600;font-size:15px;line-height:1.3;margin-top:2px"></span>
+            <span style="display:block;font-size:14px;line-height:1.35;color:rgba(255,255,255,.78);margin-top:1px"></span>
+          </span>`;
+        const [title, body] = banner.querySelectorAll("span > span[style*='display:block']");
+        title.textContent = push.title;
+        body.textContent = push.body;
+        document.body.append(veil, banner);
+        requestAnimationFrame(() => (veil.style.opacity = "1"));
+        setTimeout(() => (banner.style.transform = "translateY(0)"), 900);
+      }, push);
+      await sleep(3200);
+      // Trycket navigerar, så markören rörs inte efteråt: sidan den låg på är borta.
+      const box = await page.locator("#promo-banner").boundingBox();
+      const x = box.x + box.width * 0.45;
+      const y = box.y + box.height / 2;
+      await page.evaluate(([x, y]) => {
+        const d = document.getElementById("promo-touch");
+        Object.assign(d.style, { left: `${x}px`, top: `${y}px` });
+        d.classList.add("on");
+      }, [x, y]);
+      await sleep(320);
+      await page.evaluate(() => document.getElementById("promo-touch").classList.add("press"));
+      await sleep(160);
+      await Promise.all([page.waitForURL(/\/lagenheter\/stockholm/), page.touchscreen.tap(x, y)]);
+      await settle(page, 2500);
+      await swipe(page, 380, 1800);
+      await sleep(1800);
     });
   },
 };

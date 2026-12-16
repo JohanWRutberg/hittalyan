@@ -13,6 +13,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import dotenv from "dotenv";
+
+/**
+ * Demokontots inloggning ligger i `.env.promo` i projektets rot. Filen är bara
+ * lokal (git ignorerar `.env*`) och skrivs när demokontot skapas.
+ */
+dotenv.config({ path: join(import.meta.dirname, "..", "..", ".env.promo"), quiet: true });
 
 export const BASE = process.env.PROMO_BASE ?? "http://localhost:3000";
 export const OUT = process.env.PROMO_OUT ?? join(process.env.HOME, "Movies", "hittalyan-reklamfilm");

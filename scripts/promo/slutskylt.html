@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="sv">
+<!--
+  Slutskylten i reklamfilmen: logotypens hus ritas upp, fönstren tänds ett i
+  taget och namnet, erbjudandet och adressen tonar in. Färgerna är sajtens mörka
+  läge (globals.css). edit.mjs styr animationen bildruta för bildruta, så att
+  varje bildruta blir exakt likadan vid varje körning.
+-->
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --canvas: #0f1720; --ink: #e6edf3; --muted: #94a3b8; --accent: #5fd0b6; --accent-soft: #12352d; --glow: #fbbf24; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(70% 42% at 50% 40%, rgba(95, 208, 182, 0.10), transparent 70%), var(--canvas);
+    color: var(--ink); font-family: Geist, system-ui, sans-serif;
+    display: grid; place-items: center;
+  }
+  .card { display: grid; justify-items: center; margin-top: -24px; }
+  .house { position: relative; width: 190px; height: 190px; display: grid; place-items: center; }
+  .halo { position: absolute; inset: 0; border-radius: 999px; background: var(--accent-soft); filter: blur(30px);
+    animation: halo 1.2s ease-out 0.5s both; }
+  svg { position: relative; width: 132px; height: 132px; overflow: visible; color: var(--accent); }
+  .outline { stroke-dasharray: 1; animation: draw 0.75s cubic-bezier(0.65, 0, 0.35, 1) both; }
+  .wing { animation-delay: 0.1s; }
+  .light { animation: light 0.35s ease-out both; animation-delay: calc(0.65s + var(--i) * 0.16s); }
+  h1 { margin-top: 14px; font-size: 46px; font-weight: 700; letter-spacing: -0.03em; animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.0s both; }
+  .offer { margin-top: 8px; font-size: 22px; font-weight: 600; color: var(--accent); letter-spacing: -0.01em;
+    animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.2s both; }
+  .url { margin-top: 26px; padding: 11px 26px; border-radius: 999px; background: var(--accent); color: var(--canvas);
+    font-size: 20px; font-weight: 700; letter-spacing: -0.01em; animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both; }
+
+  /* Bumpern på 6 s har bara namnet och adressen. */
+  .utan-erbjudande .offer { display: none; }
+
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes light {
+    from { stroke: currentColor; opacity: 0.18; filter: none; }
+    to { stroke: var(--glow); opacity: 1; filter: drop-shadow(0 0 1.5px var(--glow)) drop-shadow(0 0 4px var(--glow)); }
+  }
+  @keyframes halo { from { opacity: 0; transform: scale(0.8); } to { opacity: 0.9; transform: scale(1.1); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="house">
+    <span class="halo"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path class="outline" pathLength="1" d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+      <path class="outline wing" pathLength="1" d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+      <path class="light" style="--i:0" d="M14 21v-3a2 2 0 0 0-4 0v3" />
+      <path class="light" style="--i:1" d="M10 12h4" />
+      <path class="light" style="--i:2" d="M10 8h4" />
+    </svg>
+  </div>
+  <h1>Hitta Lyan</h1>
+  <p class="offer">Prova Pro gratis i 14 dagar</p>
+  <p class="url">hittalyan.se</p>
+</div>
+</body>
+</html>

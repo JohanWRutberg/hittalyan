@@ -13,8 +13,6 @@ import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
 import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
-import { sendTestPush } from "@/lib/notify";
-import { listingMatches } from "@/lib/matching";
 
 export type ActionState = { error?: string; ok?: boolean; summary?: string } | undefined;
 
@@ -185,33 +183,4 @@ export async function adminRunPoll(): Promise<ActionState> {
   } catch (e) {
     return { error: (e as Error).message };
   }
-}
-
-/**
- * TILLFÄLLIG – för inspelningen av reklamfilmen, tas bort efteråt.
- * Skickar en riktig push-notis till den inloggade adminens egna enheter. Annonsen
- * är den nyaste med bilder som matchar adminens senast skapade bevakning, så att
- * notisen i filmen stämmer med bevakningen som sparas scenen före. Finns ingen
- * sådan blir det den nyaste aktiva tvåan i Stockholm med bilder.
- */
-export async function adminSendTestPush(): Promise<ActionState> {
-  const session = await requireAdmin();
-  const watch = await prisma.watch.findFirst({ where: { userId: session.user.id, enabled: true }, orderBy: { createdAt: "desc" } });
-  const newest = { annonseradFran: "desc" as const };
-  const candidates = watch
-    ? await prisma.listing.findMany({ where: { market: watch.market, active: true, images: { isEmpty: false } }, orderBy: newest })
-    : [];
-  const listing =
-    candidates.find((l) => listingMatches(l, watch!)) ??
-    (await prisma.listing.findFirst({ where: { market: "stockholm", active: true, antalRum: 2, images: { isEmpty: false } }, orderBy: newest }));
-  const t = await getTranslations("admin.testPush");
-  if (!listing) return { error: t("noListing") };
-  const [subs, user] = await Promise.all([
-    prisma.pushSubscription.findMany({ where: { userId: session.user.id } }),
-    prisma.user.findUnique({ where: { id: session.user.id }, select: { locale: true } }),
-  ]);
-  if (!subs.length) return { error: t("noSubs") };
-  const result = await sendTestPush(subs, listing, user?.locale);
-  if (!result.ok) return { error: result.error ?? t("failed") };
-  return { ok: true, summary: t("sent", { count: subs.length, address: `${listing.gatuadress}, ${listing.stadsdel}` }) };
 }

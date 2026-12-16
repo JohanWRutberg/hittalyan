@@ -2,8 +2,8 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { BellRing, RefreshCw, ShieldOff, ShieldCheck, Trash2, UserCog } from "lucide-react";
-import { adminBan, adminDeleteUser, adminRunPoll, adminSendTestPush, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
+import { RefreshCw, ShieldOff, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { adminBan, adminDeleteUser, adminRunPoll, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
 import { Crown } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -17,24 +17,6 @@ export function RunPollButton() {
     <form action={action} className="flex items-center gap-3">
       <button type="submit" disabled={pending} className="btn-primary">
         <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} /> {pending ? t("running") : t("runPoll")}
-      </button>
-      {state?.summary && <span className="text-sm text-accent">{state.summary}</span>}
-      {state?.error && <span className="text-sm text-danger">{state.error}</span>}
-    </form>
-  );
-}
-
-/**
- * TILLFÄLLIG – för inspelningen av reklamfilmen, tas bort efteråt.
- * Liten åtgärd med egen återkoppling på knappen, så inget laddningshus.
- */
-export function TestPushButton() {
-  const t = useTranslations("admin.testPush");
-  const [state, action, pending] = useActionState(adminSendTestPush, undefined);
-  return (
-    <form action={action} className="flex items-center gap-3">
-      <button type="submit" disabled={pending} className="btn-ghost">
-        <BellRing className="size-4" /> {pending ? t("sending") : t("button")}
       </button>
       {state?.summary && <span className="text-sm text-accent">{state.summary}</span>}
       {state?.error && <span className="text-sm text-danger">{state.error}</span>}

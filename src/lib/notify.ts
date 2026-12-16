@@ -176,15 +176,11 @@ export async function sendWatchPush(subs: PushSub[], watch: Watch, listings: Lis
 }
 
 /**
- * TILLFÄLLIG – för inspelningen av reklamfilmen, tas bort efteråt.
- * Skickar en notis om en annons till en admins egna enheter, med exakt samma
- * utseende som en riktig bevakningsnotis, så att den kan filmas på telefonen.
+ * Notisens innehåll: rubrik, text, adress och tagg. Exporteras även för
+ * reklamfilmens inspelning (scripts/promo/push-text.ts), som visar exakt den
+ * text en riktig notis får.
  */
-export async function sendTestPush(subs: PushSub[], listing: Listing, rawLocale?: string | null): Promise<DeliveryResult> {
-  return deliverPush(subs, pushPayload({ market: listing.market, name: "", tag: "test" }, [listing], rawLocale));
-}
-
-function pushPayload(source: { market: string; name: string; tag: string }, listings: Listing[], rawLocale?: string | null) {
+export function pushPayload(source: { market: string; name: string; tag: string }, listings: Listing[], rawLocale?: string | null) {
   const locale = localeOf(rawLocale);
   const t = translatorFor(locale);
   const first = listings[0];

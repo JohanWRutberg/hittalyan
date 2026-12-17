@@ -1,12 +1,13 @@
 /**
  * Letar efter en lägenhet att visa i reklamfilmen (scen 5–8): en vanlig
- * hyresrätt i Stockholms innerstad, med bilder, där demokontot har god chans.
+ * hyresrätt i Stockholms innerstad eller en närliggande kranskommun, med bilder,
+ * där demokontot har god chans.
  * Läser den lokala databasen, så kör en hämtning först:
  *
  *   RESEND_API_KEY= VAPID_PRIVATE_KEY= npm run poll
  *   npx tsx scripts/promo/find-listing.ts
  *
- * Skriver alla aktiva innerstadsannonser med bilder, bästa chans först, och
+ * Skriver alla aktiva annonser där med bilder, bästa chans först, och
  * markerar dem som duger med "✓". Avslutas med kod 0 om någon duger, annars 2.
  *
  * Chansen räknas med sajtens egna funktioner och demokontots kötid, så det som
@@ -29,6 +30,9 @@ const INNER_CITY = [
   "Södra Hammarbyhamnen", "Hammarby sjöstad",
 ];
 
+/** Kranskommunerna närmast stan, där hela kommunen räknas. */
+const NEAR_MUNICIPALITIES = ["Solna", "Sundbyberg", "Lidingö", "Danderyd", "Nacka", "Sollentuna", "Täby"];
+
 /** Det filmen behöver av en annons för att den ska vara värd att spela in om. */
 const MIN_IMAGES = 2;
 const ROOMS = { min: 1.5, max: 3 };
@@ -43,7 +47,11 @@ async function main() {
   });
 
   const listings = await prisma.listing.findMany({
-    where: { market: "stockholm", active: true, kommun: "Stockholm", stadsdel: { in: INNER_CITY } },
+    where: {
+      market: "stockholm",
+      active: true,
+      OR: [{ kommun: "Stockholm", stadsdel: { in: INNER_CITY } }, { kommun: { in: NEAR_MUNICIPALITIES } }],
+    },
     orderBy: { firstSeenAt: "desc" },
   });
 
@@ -65,13 +73,13 @@ async function main() {
     })
     .sort((a, b) => Number(b.ok) - Number(a.ok) || b.chance.rank - a.chance.rank);
 
-  console.log(`Demokontots kötid: sedan ${queue.registeredAt.toISOString().slice(0, 10)}. ${rows.length} innerstadsannonser med bilder.\n`);
+  console.log(`Demokontots kötid: sedan ${queue.registeredAt.toISOString().slice(0, 10)}. ${rows.length} annonser med bilder i innerstaden och ${NEAR_MUNICIPALITIES.join(", ")}.\n`);
   for (const { l, chance, ahead, byApplicants, special, ok } of rows) {
     const before = byApplicants ? `${aheadIsMinimum(ahead, l.queueDates) ? "minst " : ""}${ahead} före` : `kötid ${l.kotidQ1}–${l.kotidQ3} år`;
     console.log([
       ok ? "✓" : " ",
       l.id,
-      `${l.gatuadress}, ${l.stadsdel}`,
+      `${l.gatuadress}, ${l.stadsdel}${l.kommun === "Stockholm" ? "" : ` (${l.kommun})`}`,
       `${l.antalRum} rok, ${l.yta} m², ${l.hyra} kr`,
       l.balkong ? "balkong" : "",
       `${l.images.length} bilder`,

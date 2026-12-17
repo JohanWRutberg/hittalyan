@@ -16,14 +16,31 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { BASE, launch, record, settle, sleep, swipe, tap, type } from "./lib.mjs";
 
-/** Filtret i manuset. Nacka gav 6–7 tvåor med balkong och bilder i december 2026. */
-const FILTER = { kommun: "Nacka", rum: "2", maxHyra: "12000" };
-const WATCH_NAME = "2:a Nacka med balkong";
+/**
+ * Filtret i manuset: Täby, 1–1,5 rum, max 12 000 kr, balkong. Gav fyra annonser i
+ * Täby park, alla med bilder, den 17 december 2026. `maxRum` skrivs med punkt:
+ * sifferfältet släpper inte igenom ett kommatecken, och "1,5" blev 15.
+ */
+const FILTER = { kommun: "Täby", minRum: "1", maxRum: "1.5", maxHyra: "12000" };
+const WATCH_NAME = "Täby park med balkong";
 /**
  * Samma filter som adress. Varje scen startar en ny webbläsare utan den sparade
- * sökningen, så scen 6 och 7 får filtret direkt i adressen.
+ * sökningen, så scen 6–8 får filtret direkt i adressen.
  */
-const FILTER_QUERY = `kommuner=${FILTER.kommun}&minRum=${FILTER.rum}&maxRum=${FILTER.rum}&maxHyra=${FILTER.maxHyra}&balkong=on`;
+const FILTER_QUERY = new URLSearchParams({
+  kommuner: FILTER.kommun,
+  minRum: FILTER.minRum,
+  maxRum: FILTER.maxRum,
+  maxHyra: FILTER.maxHyra,
+  balkong: "on",
+}).toString();
+/**
+ * Annonsen filmen visar i scen 6 och 8: Tränsgatan 14 i Täby park, 1,5 rok med
+ * balkong och 32 bilder, där demokontot har "Utmärkt chans". Byt den när den gått
+ * ut – find-listing.ts letar fram nya kandidater.
+ */
+const FEATURED = "stockholm:310793";
+const FEATURED_PATH = `/lagenheter/${encodeURIComponent(FEATURED)}`;
 
 const scenes = {
   /** Någon uppdaterar en suddig lista om och om igen. Ren grafik, ingen sajt. */
@@ -122,7 +139,7 @@ const scenes = {
     });
   },
 
-  /** Filtret: Nacka, 2 rum, max 12 000 kr, balkong – och träffarna. */
+  /** Filtret: Täby, 1–1,5 rum, max 12 000 kr, balkong – och träffarna. */
   async 5({ page, context }) {
     await context.clearCookies({ name: "hl_search_stockholm" });
     await page.goto(`${BASE}/lagenheter`);
@@ -141,9 +158,9 @@ const scenes = {
       await tap(page, form.getByRole("button", { name: new RegExp(`^${FILTER.kommun}\\b`) }).first(), { after: 500 });
       await tap(page, form.getByRole("button", { name: "Stäng" }).first(), { after: 400 });
       await tap(page, form.locator('input[name="minRum"]'));
-      await type(page, form.locator('input[name="minRum"]'), FILTER.rum);
+      await type(page, form.locator('input[name="minRum"]'), FILTER.minRum);
       await tap(page, form.locator('input[name="maxRum"]'));
-      await type(page, form.locator('input[name="maxRum"]'), FILTER.rum);
+      await type(page, form.locator('input[name="maxRum"]'), FILTER.maxRum);
       await tap(page, form.locator('input[name="maxHyra"]'));
       await type(page, form.locator('input[name="maxHyra"]'), FILTER.maxHyra);
       await page.keyboard.press("Tab").catch(() => undefined);
@@ -154,16 +171,15 @@ const scenes = {
   },
 
   /**
-   * Chansmätaren på den träff där demokontots kötid räcker bäst. Bedömningen är
-   * ärlig – den visar det sajten faktiskt säger – men filmen visar en annons där
-   * svaret är bra.
+   * Chansmätaren på FEATURED. Bedömningen är ärlig – den visar det sajten faktiskt
+   * säger – men filmen visar en annons där svaret är bra.
    */
   async 6({ page }) {
     await page.goto(`${BASE}/lagenheter?${FILTER_QUERY}`);
     await settle(page, 3500);
-    const chip = page.getByText(/^(Utmärkt|Mycket god|God) chans$/).first();
+    const chip = featuredCard(page).getByText(/^(Utmärkt|Mycket god|God) chans$/).first();
     const box = await chip.boundingBox();
-    if (!box) throw new Error("Ingen träff med god chans – byt filter eller ködatum");
+    if (!box) throw new Error(`${FEATURED} har inte god chans eller finns inte i träffarna – byt FEATURED`);
     const vp = page.viewportSize();
     // Börja med bilden på kortet i bild, och scrolla ned så att chansen hamnar mitt på skärmen.
     await page.evaluate((y) => window.scrollTo(0, y), Math.max(box.y - vp.height * 0.55 - 240, 0));
@@ -203,19 +219,9 @@ const scenes = {
   async 8({ page }) {
     await page.goto(`${BASE}/lagenheter?${FILTER_QUERY}`);
     await settle(page, 3000);
-    // Samma annons som i scen 6: den där demokontots kötid räcker bäst.
-    const href = await page
-      .getByText(/^(Utmärkt|Mycket god|God) chans$/)
-      .first()
-      .evaluate((el) => {
-        let n = el;
-        while (n && !n.querySelector('a[href^="/lagenheter/"]')) n = n.parentElement;
-        return n?.querySelector('a[href^="/lagenheter/"]')?.getAttribute("href") ?? null;
-      });
-    if (!href) throw new Error("Hittade ingen annons med god chans");
-    const id = decodeURIComponent(href.split("/").pop());
+    // Samma annons som i scen 6.
     const push = JSON.parse(
-      execFileSync("npx", ["tsx", join(import.meta.dirname, "push-text.ts"), id], { encoding: "utf8" }).trim().split("\n").pop(),
+      execFileSync("npx", ["tsx", join(import.meta.dirname, "push-text.ts"), FEATURED], { encoding: "utf8" }).trim().split("\n").pop(),
     );
     await page.evaluate(() => window.scrollTo(0, 0));
     await sleep(600);
@@ -295,6 +301,15 @@ const AREA_ORDER = ["Stockholm", "Uppsala", "Väst", "Syd"];
  * en gång och läsa rubriken ovanför kartan. Görs före inspelningen; sidan laddas
  * om efteråt så att kartan börjar från början.
  */
+/** Kortet för FEATURED i träfflistan: det minsta element som har både länken och en chansbedömning. */
+function featuredCard(page) {
+  return page
+    .locator("div")
+    .filter({ has: page.locator(`a[href="${FEATURED_PATH}"]`) })
+    .filter({ hasText: / chans/ })
+    .last();
+}
+
 async function probeAreas(page, map) {
   const areas = map.locator("g.cursor-pointer");
   const count = await areas.count();

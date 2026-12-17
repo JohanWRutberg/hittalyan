@@ -84,7 +84,7 @@ const FILMS = {
     clips: [
       { src: "scen1-uppdatera", from: 0.3, to: 2.3 },
       { src: "scen4-listan", from: 0.3, to: 5.3, speed: 2.5 },
-      // Från Filter till träffarna: Nacka, rum, hyra, balkong och Sök.
+      // Från Filter till träffarna: kommun, rum, hyra, balkong och Sök.
       { src: "scen5-filter", from: 2.4, to: 11.4, speed: 3 },
       { src: "scen8-notisen", from: 1.35, to: 6.35 },
       { src: "slutskylt", from: 0, to: 3.0 },
@@ -105,7 +105,7 @@ const FILMS = {
       { src: "slutskylt", from: 0, to: 2.6, endCard: { offer: false, speed: 1.5 } },
     ],
     captions: [
-      { clip: 0, at: 0.6, until: 3.0, top: 330, html: "Ny tvåa i Nacka – <em>utan att du letade.</em>" },
+      { clip: 0, at: 0.6, until: 3.0, top: 330, html: "Ny lägenhet i Täby park – <em>utan att du letade.</em>" },
     ],
   },
 };

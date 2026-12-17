@@ -609,6 +609,45 @@ som kodar id:t (kolonet i `stockholm:123`).
 - Popupens rader är HTML-strängar; kartan fångar klicken och navigerar med
   `router.push`, annars hade varje klick blivit en hel sidladdning.
 
+## Instagram
+
+Ett inlägg om dagen på @hittalyan med en ledig lägenhet: annonsens bilder och sist
+en slutbild. Koden ligger i `src/lib/instagram/`.
+
+- **Inget publiceras utan att ägaren godkänt det.** Vercels cron (`/api/cron/instagram`,
+  06.30 UTC) väljer en annons och mailar en förhandsvisning till `CONTACT_EMAIL`.
+  Länken leder till `/instagram/<id>?t=<nyckel>`, där texten går att ändra, en
+  annan lägenhet går att välja och Publicera skickar inlägget. Länken fungerar utan
+  inloggning; nyckeln i adressen är behörigheten. Publiceringen är en POST, så att
+  mailtjänsters förhämtning av länkar aldrig kan publicera något.
+- **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden – hela
+  kranskommuner och Skåne, men i Stockholm, Göteborg, Uppsala, Malmö och Helsingborg
+  bara namngivna stadsdelar – och har dessutom en spärrlista per kommun med Polisens
+  utsatta områden. Spärrlistan ligger per kommun: Österåker har en Gottsunda. Är du
+  osäker på ett område, lägg det i spärrlistan.
+- **Urvalet** (`select.ts`): inga specialköer, minst fyra bilder, äldre än
+  `PUBLIC_DELAY_HOURS` (annars hade inlägget gått runt fördröjningen för utloggade)
+  och minst två dagar kvar att söka. Samma hus visas aldrig två gånger – förmedlingarna
+  lägger ofta ut tio likadana lägenheter på en adress. Regionerna (Stockholm,
+  Göteborg, Uppsala, Skåne) turas om, inte köerna: HomeQ finns i alla regioner.
+- **Länk i bio.** Länkar i inläggstexter går inte att klicka på. Profilens länk ska
+  peka på `https://www.hittalyan.se/instagram`, som listar de publicerade inläggen och
+  leder vidare till varje annons.
+- **Bilderna** görs kvadratiska av `/api/instagram/bild/<inlägg>/<n>.jpg` (sharp): hela
+  fotot på en suddig kopia av sig själv. Instagram hämtar dem själv vid publiceringen,
+  så det går inte att publicera från localhost. Routen tar bara bilder som står på ett
+  inlägg, aldrig en adress utifrån. Slutbilden `public/instagram/slutbild.jpg` ritas av
+  `node scripts/instagram/slutbild.mjs` – kör om skriptet i stället för att redigera den.
+- **Bilderna är förmedlingens och hyresvärdens.** Ägaren har valt att visa dem ändå,
+  med källan angiven i texten. Kommer en anmälan om upphovsrätt, ta bort inlägget.
+- **API:t:** `INSTAGRAM_ACCESS_TOKEN` är en systemanvändarnyckel från Meta-appen
+  "Hitta Lyan publicering" (Unified login, företagsportföljen Hitta Lyan) och går
+  aldrig ut. Den fungerar bara mot **graph.facebook.com**, inte graph.instagram.com.
+  `INSTAGRAM_USER_ID` är kontots id. Taket är 100 inlägg per dygn. Instagram tillåter
+  högst fem hashtaggar per inlägg.
+- Granskningssidan är ett ägarverktyg och finns bara på svenska, som driftmailen.
+  `/instagram` är publik och finns på båda språken.
+
 ## Cookies och statistik
 
 Fyra slags cookies sätts utan att fråga, för att tjänsten ska fungera: sessionscookien,
@@ -718,7 +757,8 @@ Se `.env.example` för hela listan. Värda att känna till:
 secreten `CRON_SECRET`, och `APP_URL` där ska vara `https://www.hittalyan.se`) ·
 `RESEND_API_KEY` (utan den loggas mailen bara i konsolen, vilket är praktiskt lokalt) ·
 `NEXT_PUBLIC_GA_ID` (tom = ingen mätning och ingen cookiebanner) ·
-`CONTACT_EMAIL` (dit kontaktformuläret går, standard hittalyanse@gmail.com). Dit går också
+`CONTACT_EMAIL` (dit kontaktformuläret går, standard hittalyanse@gmail.com, och dit
+dagens Instagramförslag mailas) · `INSTAGRAM_ACCESS_TOKEN` och `INSTAGRAM_USER_ID` (se Instagram). Dit går också
 ett kort mail om varje nytt konto (`databaseHooks.user.create.after`) och varje köp i
 kassan (`purchaseNotice()` i webhooken), via `sendOwnerNotice()`. Förnyelser och planbyten
 i kundportalen ger inget mail. Utskicket görs med `after()` och kastar aldrig: ett mail

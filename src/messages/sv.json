@@ -16,7 +16,8 @@
       "contact": "Kontakt",
       "about": "Om oss",
       "disclaimer": "Ansvarsfriskrivning",
-      "listing": "Lägenhet"
+      "listing": "Lägenhet",
+      "instagram": "Från Instagram"
     }
   },
   "common": {
@@ -950,5 +951,15 @@
     "system": "System",
     "light": "Ljust",
     "dark": "Mörkt"
+  },
+  "instagram": {
+    "title": "Från vårt Instagram",
+    "intro": "Lägenheterna vi visat på @hittalyan, nyast först. Tryck på en lägenhet för att se hela annonsen och hur du söker den.",
+    "empty": "Inga inlägg ännu. Titta in igen i morgon.",
+    "gone": "Inte längre sökbar",
+    "seeListing": "Se lägenheten",
+    "published": "Visad {date}",
+    "allListings": "Se alla lediga lägenheter",
+    "follow": "Följ oss på Instagram"
   }
 }

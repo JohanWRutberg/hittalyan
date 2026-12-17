@@ -340,6 +340,14 @@ export async function sendOwnerNotice(subject: string, lines: string[]): Promise
   }
 }
 
+/**
+ * Ett mail till kontaktadressen med egen HTML, för det som inte ryms i
+ * `ownerHtml()`: förhandsvisningen av dagens Instagraminlägg har bild och knapp.
+ */
+export async function sendOwnerMail(subject: string, html: string, preview: string): Promise<DeliveryResult> {
+  return sendMail({ to: CONTACT_EMAIL, subject: `[Hitta Lyan] ${subject}`, html, preview });
+}
+
 // ---------- Engångskoder (glömt lösenord, byte av e-post) ----------
 
 export type OtpType = "sign-in" | "email-verification" | "forget-password" | "change-email";

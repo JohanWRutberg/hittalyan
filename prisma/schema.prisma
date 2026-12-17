@@ -326,3 +326,31 @@ model SearchPreset {
 
   @@index([userId, market])
 }
+
+/// Ett förslag till inlägg på Instagram (@hittalyan): en annons om dagen, med
+/// annonsens bilder och en slutbild. Inget publiceras utan att ägaren godkänt det
+/// via länken i förhandsmailet (se src/lib/instagram/).
+model InstagramPost {
+  id          String    @id @default(cuid())
+  /// Annonsens id. Ingen relation: annonser städas bort efter 90 dagar, men vad
+  /// som redan postats ska vi minnas, så att samma lägenhet inte föreslås igen.
+  listingId   String    @unique
+  /// stockholm | goteborg | uppsala | skane – regionerna turas om.
+  region      String
+  /// pending | publishing | published | rejected | expired | failed
+  status      String    @default("pending")
+  caption     String
+  /// Bildadresserna hos förmedlingen, i den ordning de visas. Slutbilden läggs
+  /// till efter dem och står inte här.
+  images      String[]
+  /// Hemlig nyckel i godkännandelänken. Länken fungerar utan inloggning.
+  token       String
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+  publishedAt DateTime?
+  mediaId     String?
+  permalink   String?
+  error       String?
+
+  @@index([status, createdAt])
+}

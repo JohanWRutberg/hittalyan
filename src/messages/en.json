@@ -16,7 +16,8 @@
       "contact": "Contact",
       "about": "About us",
       "disclaimer": "Disclaimer",
-      "listing": "Apartment"
+      "listing": "Apartment",
+      "instagram": "From Instagram"
     }
   },
   "common": {
@@ -950,5 +951,15 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
+  },
+  "instagram": {
+    "title": "From our Instagram",
+    "intro": "The apartments we've shown on @hittalyan, newest first. Tap an apartment to see the full listing and how to apply.",
+    "empty": "No posts yet. Check back tomorrow.",
+    "gone": "No longer open for applications",
+    "seeListing": "See the apartment",
+    "published": "Shown {date}",
+    "allListings": "See all available apartments",
+    "follow": "Follow us on Instagram"
   }
 }

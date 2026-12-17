@@ -277,8 +277,11 @@ onödan. Den är **inte** säkerheten. Riktig kontroll sker i server components 
 - **`Account.issuer` måste finnas i schemat.** Better Auth 1.7 skriver kolumnen, men
   deras egen schema-generator utelämnar den. Utan den kraschar registreringen.
 - Roller sätts i `databaseHooks.user.create.before`: adresser i `ADMIN_EMAILS` blir admin.
-  Samma hook sätter språk, kö och provperiod. `market` och `locale` måste stå i
-  `user.additionalFields`, annars skrivs de aldrig till databasen.
+  Samma hook sätter språk, kö och provperiod. **Allt hooken sätter måste stå i
+  `user.additionalFields`**, annars kastar Better Auth det tyst. `market` och `locale`
+  står där med `input: true`; `plan`, `planSource` och `planExpiresAt` med
+  `input: false`, så att ingen kan ge sig själv Pro. Provperioden saknade dem fram
+  till december 2026, och inget konto fick den dessförinnan.
 - **Glömt lösenord och byte av e-post använder `emailOTP`-pluginet**, sexsiffriga koder
   som lever i 10 minuter och lagras hashade. Vid e-postbyte går koden till den **nya**
   adressen (`verifyCurrentEmail: false`), eftersom bytet redan kräver en inloggad session

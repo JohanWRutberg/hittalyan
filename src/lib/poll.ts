@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { listingMatches } from "@/lib/matching";
 import { sendWatchEmail, sendWatchPush } from "@/lib/notify";
 import type { DeliveryResult } from "@/lib/notify";
-import type { Listing } from "@/generated/prisma/client";
+import type { Listing, Prisma } from "@/generated/prisma/client";
 import { hasPro } from "@/lib/plan";
 import { MARKETS, marketInfo, type Market } from "@/lib/markets";
 import { SOURCES } from "@/lib/sources";
@@ -540,6 +540,16 @@ async function recordWatchMatches(market: Market, newListings: Listing[]): Promi
 }
 
 /**
+ * Användare som har minst en push-prenumeration. Push är förvalt på i varje ny
+ * bevakning, även för den som aldrig slagit på notiser i någon enhet. Utan det här
+ * villkoret misslyckades push-delen av varje sådan notis med "Inga
+ * push-prenumerationer" – trots att mailet gått fram – försöktes om fem gånger och
+ * färgade adminportalens ruta för ej levererade röd vid helt vanlig drift.
+ * Används även av adminportalens räkning, så att de två säger samma sak.
+ */
+export const PUSH_DELIVERABLE = { pushSubscriptions: { some: {} } } satisfies Prisma.UserWhereInput;
+
+/**
  * Skickar de notiser som ännu inte gått fram: både de som nyss skrevs ned och de
  * som misslyckades i en tidigare körning. En bevaknings annonser samlas i ett enda
  * mail, precis som förut.
@@ -554,7 +564,8 @@ async function deliverPending(market: Market): Promise<{ notified: number; notif
       watch: { enabled: true },
       OR: [
         { emailSent: false, watch: { notifyEmail: true } },
-        { pushSent: false, watch: { notifyPush: true } },
+        // Push bara till den som har en enhet att skicka till (se PUSH_DELIVERABLE).
+        { pushSent: false, watch: { notifyPush: true, user: PUSH_DELIVERABLE } },
       ],
     },
     include: { listing: true, watch: { include: { user: { include: { pushSubscriptions: true } } } } },
@@ -590,7 +601,7 @@ async function deliverPending(market: Market): Promise<{ notified: number; notif
     // Kanalerna hålls isär: gick mailet fram men inte pushen ska annonsen inte
     // följa med i nästa mail en gång till.
     const needEmail = watch.notifyEmail ? group.filter((n) => !n.emailSent) : [];
-    const needPush = watch.notifyPush ? group.filter((n) => !n.pushSent) : [];
+    const needPush = watch.notifyPush && watch.user.pushSubscriptions.length ? group.filter((n) => !n.pushSent) : [];
     const email: DeliveryResult | null = needEmail.length
       ? await sendWatchEmail(watch.user.email, watch, needEmail.map((n) => n.listing), watch.user.locale)
       : null;
@@ -613,10 +624,13 @@ async function deliverPending(market: Market): Promise<{ notified: number; notif
     await prisma.notification.updateMany({ where: { id: { in: ids } }, data: { attempts: { increment: 1 }, lastTriedAt: new Date() } });
 
     // Räknas per annons och bara för det som hände nu: gick någon begärd kanal fram
-    // är användaren nådd, annars är notisen fortfarande skyldig.
+    // är användaren nådd, annars är notisen fortfarande skyldig. En notis som nådde
+    // fram redan förra gången – mailet gick, pushen försöks om – räknas inte alls:
+    // varken som levererad en gång till eller som misslyckad.
     const emailIds = new Set(needEmail.map((n) => n.id));
     const pushIds = new Set(needPush.map((n) => n.id));
     for (const n of group) {
+      if (n.emailSent || n.pushSent) continue;
       if ((email?.ok && emailIds.has(n.id)) || (push?.ok && pushIds.has(n.id))) notified += 1;
       else if ((email && emailIds.has(n.id)) || (push && pushIds.has(n.id))) notifyFailed += 1;
     }

@@ -9,6 +9,7 @@ import { FadeIn } from "@/components/motion";
 import { describePlan, planState } from "@/lib/plan";
 import type { Locale } from "@/i18n/config";
 import { MARKETS, marketInfo, marketOf } from "@/lib/markets";
+import { PUSH_DELIVERABLE } from "@/lib/poll";
 
 /**
  * Knappen "kör hämtning" anropar runPoll() som en server action, alltså mot den
@@ -48,13 +49,14 @@ export default async function AdminPage() {
       // Notiser från det senaste dygnet som utlovats men ännu inte gått fram. Ska
       // normalt vara noll; är den det inte ligger felet i mailet eller pushen, inte
       // i hämtningen. Äldre än ett dygn försöks inte om och räknas därför inte.
+      // Samma regel som leveranskön (poll.ts): en notis som nått fram i någon kanal
+      // är levererad, och push räknas bara för den som har en enhet att skicka till.
       prisma.notification.count({
         where: {
           createdAt: { gte: dayAgo() },
-          OR: [
-            { emailSent: false, watch: { notifyEmail: true } },
-            { pushSent: false, watch: { notifyPush: true } },
-          ],
+          emailSent: false,
+          pushSent: false,
+          OR: [{ watch: { notifyEmail: true } }, { watch: { notifyPush: true, user: PUSH_DELIVERABLE } }],
         },
       }),
     ]),

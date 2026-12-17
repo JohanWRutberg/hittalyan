@@ -10,7 +10,8 @@ import { PushToggle } from "@/components/push-toggle";
 import { PushGuide } from "@/components/push-guide";
 import { NameForm, QueueDateForm } from "@/components/account-forms";
 import { MarketSwitcher } from "@/components/market-switcher";
-import { getCurrentMarket, getQueueDate } from "@/lib/market-context";
+import { getCurrentMarket, getCurrentUser, getQueueDate } from "@/lib/market-context";
+import { listingPath } from "@/lib/listing-page";
 import { marketInfo, marketOf } from "@/lib/markets";
 import { EmailChangeForm } from "@/components/email-change-form";
 import { PasswordChangeForm } from "@/components/password-change-form";
@@ -29,8 +30,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
   const session = await requireSession();
   const market = await getCurrentMarket();
   const info = marketInfo(market);
+  // Raden är redan hämtad av getCurrentMarket ovan; getCurrentUser kostar ingen ny fråga.
   const [user, queueDate, notifications, pushCount] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: session.user.id } }),
+    getCurrentUser().then((u) => u!),
     getQueueDate(session.user.id, market),
     prisma.notification.findMany({
       where: { userId: session.user.id },
@@ -147,9 +149,11 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
             {notifications.map((n) => (
               <li key={n.id} className="flex items-center justify-between gap-4 px-6 py-3 text-sm">
                 <div className="min-w-0">
-                  <a href={n.listing.url} target="_blank" rel="noreferrer" className="truncate font-medium text-accent hover:underline">
+                  {/* Till annonsens sida hos oss, som i mailet och pushen. Därifrån
+                      nås förmedlingen, och sidan visar om annonsen gått ut. */}
+                  <Link href={listingPath(n.listing.id)} className="truncate font-medium text-accent hover:underline">
                     {n.listing.gatuadress}, {n.listing.stadsdel}
-                  </a>
+                  </Link>
                   <p className="text-xs text-muted">{n.watch.name} · {marketInfo(marketOf(n.listing.market)).short} · {formatDateTime(n.createdAt, locale)}</p>
                 </div>
                 <div className="flex shrink-0 gap-1.5 text-xs text-muted">

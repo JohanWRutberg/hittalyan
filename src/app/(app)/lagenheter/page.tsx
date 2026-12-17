@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Clock3, HelpCircle, LogIn, Lock, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, HelpCircle, LogIn, Lock, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getAreaCounts, getAreaMap } from "@/lib/areas";
@@ -26,6 +26,7 @@ import { groupIdentical } from "@/lib/identical";
 import { cookies } from "next/headers";
 import { hasSearch, parseSavedSearch, savedSearchCookie, searchQueryOf } from "@/lib/saved-search";
 import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
+import { pageParam, pageWindow } from "@/lib/pagination";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta.pages");
@@ -196,7 +197,7 @@ async function PublicListings({ sp, market }: { sp: SearchParams; market: Market
   const tm = await getTranslations("markets");
   const locale = (await getLocale()) as Locale;
   const info = marketInfo(market);
-  const page = Math.max(1, Number(sp.sida ?? 1) || 1);
+  const page = pageParam(sp.sida);
   const delayCutoff = hoursAgo(PUBLIC_DELAY_HOURS);
   const base = filtersToWhere(parseFilters({}), market);
   const where = { AND: [base, { firstSeenAt: { lte: delayCutoff } }] };
@@ -287,12 +288,33 @@ async function PublicListings({ sp, market }: { sp: SearchParams; market: Market
       </HoveredListingProvider>
 
       {pages > 1 && (
-        <nav aria-label={t("pagination.label")} className="flex flex-wrap items-center justify-center gap-2 text-sm">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-            <Link key={p} href={`/lagenheter?sida=${p}`} className={p === page ? "btn-primary px-3 py-1.5" : "btn-secondary px-3 py-1.5"}>
-              {p}
+        <nav aria-label={t("pagination.label")} className="flex flex-wrap items-center justify-center gap-1.5 text-sm">
+          {page > 1 && (
+            <Link href={`/lagenheter?sida=${Math.min(page, pages) - 1}`} aria-label={t("pagination.previous")} className="btn-ghost px-2 py-1.5">
+              <ChevronLeft className="size-4" />
             </Link>
-          ))}
+          )}
+          {pageWindow(page, pages).map((p, i) =>
+            p === "…" ? (
+              <span key={`gap-${i}`} className="px-1 text-muted">
+                …
+              </span>
+            ) : (
+              <Link
+                key={p}
+                href={`/lagenheter?sida=${p}`}
+                aria-current={p === page ? "page" : undefined}
+                className={p === page ? "btn-primary px-3 py-1.5" : "btn-secondary px-3 py-1.5"}
+              >
+                {p}
+              </Link>
+            ),
+          )}
+          {page < pages && (
+            <Link href={`/lagenheter?sida=${page + 1}`} aria-label={t("pagination.next")} className="btn-ghost px-2 py-1.5">
+              <ChevronRight className="size-4" />
+            </Link>
+          )}
         </nav>
       )}
     </div>

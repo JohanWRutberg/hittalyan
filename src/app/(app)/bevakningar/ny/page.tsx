@@ -5,7 +5,7 @@ import { filtersToWhere, parseFilters, type SearchParams } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { WatchForm } from "@/components/watch-form";
-import { getCurrentMarket } from "@/lib/market-context";
+import { getCurrentMarket, getCurrentUser } from "@/lib/market-context";
 import { redirect } from "next/navigation";
 import { hasPro } from "@/lib/plan";
 
@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NewWatchPage({ searchParams }: PageProps<"/bevakningar/ny">) {
   const t = await getTranslations("watches.form");
   const session = await requireSession();
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id } });
+  // Samma rad som getCurrentMarket läser nedan: en fråga, inte två.
+  const me = (await getCurrentUser())!;
   if (!hasPro(me)) redirect("/pro?status=required");
   const sp = (await searchParams) as SearchParams;
   // Nya bevakningar gäller den kö man står i just nu.

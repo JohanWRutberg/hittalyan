@@ -704,6 +704,8 @@ export function ListingsMap({
       {stuck && <div ref={sentinelRef} aria-hidden className="h-10 -mb-10" />}
     <div
       ref={stickyRef}
+      // Listan läser panelens höjd härifrån vid sidbyte (listings-browser.tsx).
+      data-listings-panel
       className={`${stuck ? "sticky top-0 z-20 will-change-transform transition-transform duration-300 ease-out motion-reduce:transition-none" : ""}`}
       // Fastnaglad karta ligger på top 0 och skjuts ned med en transform (GPU, inget
       // layoutarbete) så mycket som menyn är hög, i stället för att animera top.

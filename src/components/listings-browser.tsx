@@ -17,6 +17,7 @@ import { ListingsNavProvider, useListingsNavState } from "@/components/listings-
 import { usePageLoading } from "@/lib/page-loading";
 import { listSignature, saveListView, takeListView } from "@/lib/list-view";
 import { listingPath } from "@/lib/listing-page";
+import { pageWindow } from "@/lib/pagination";
 
 /** Kartans markörer har ett eget tak; korten paginerar så det räcker gott. */
 const MAX_MARKERS = 1500;
@@ -185,6 +186,24 @@ export function ListingsBrowser({
   const start = (current - 1) * pageSize;
   const shown = cards.slice(start, start + pageSize);
 
+  // Ett sidbyte visar den nya sidan från början. Utan det stod man kvar längst ned,
+  // där sidbläddringen ligger, och såg slutet av nästa sida. Toppen av skärmen
+  // täcks av den fastnaglade panelen (karta, filter, sortering) och av menyn, som
+  // kommer tillbaka när sidan scrollar uppåt – listan ska börja under båda.
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const changePage = useCallback((p: number) => {
+    setPage(p);
+    const el = resultsRef.current;
+    if (!el) return;
+    const panel = document.querySelector<HTMLElement>("[data-listings-panel]");
+    const panelH = panel && getComputedStyle(panel).position === "sticky" ? panel.offsetHeight : 0;
+    const covered = (document.querySelector("header")?.offsetHeight ?? 0) + panelH + 12;
+    const top = el.getBoundingClientRect().top;
+    if (top >= covered) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, window.scrollY + top - covered), behavior: smooth ? "smooth" : "auto" });
+  }, []);
+
   // Sparar var man står precis innan en annons öppnas, från ett kort eller kartan.
   const openListing = useCallback(
     (id: string) =>
@@ -210,7 +229,7 @@ export function ListingsBrowser({
         onOpenListing={openListing}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div ref={resultsRef} className="flex flex-wrap items-center justify-between gap-3">
         {/* Visas bara när kartan faktiskt döljer något, så raden inte skräpar. */}
         {hiddenByMap || !followMap ? (
           <span className="inline-flex items-center gap-2 rounded-xl border border-accent-line bg-accent-soft px-3 py-1.5 text-sm text-accent-strong">
@@ -233,7 +252,10 @@ export function ListingsBrowser({
           <span />
         )}
 
-        <label className="inline-flex items-center gap-2 text-sm text-muted">
+        {/* En vanlig ruta och inte en <label>: en label hör till sitt första
+            klickbara element, och ett klick på "per sida" slog då om favoritläget
+            (eller kortens layout). Bara sidstorleken har en egen label. */}
+        <div className="inline-flex items-center gap-2 text-sm text-muted">
           {canFavorite && (
             <button
               type="button"
@@ -254,6 +276,7 @@ export function ListingsBrowser({
             </button>
           )}
           <CardLayoutSwitcher />
+          <label className="inline-flex items-center gap-2">
           {t("perPage.label")}
           <select
             value={pageSize}
@@ -269,7 +292,8 @@ export function ListingsBrowser({
               </option>
             ))}
           </select>
-        </label>
+          </label>
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -305,7 +329,7 @@ export function ListingsBrowser({
         </>
       )}
 
-      {pages > 1 && <Pagination page={current} pages={pages} onChange={setPage} />}
+      {pages > 1 && <Pagination page={current} pages={pages} onChange={changePage} />}
     </div>
     </ListingsNavProvider>
   );
@@ -314,12 +338,7 @@ export function ListingsBrowser({
 /** Sidbläddring med ett fönster kring aktuell sida, så raden inte växer okontrollerat. */
 function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) {
   const t = useTranslations("listings");
-  const window = 2;
-  const numbers: (number | "…")[] = [];
-  for (let p = 1; p <= pages; p++) {
-    if (p === 1 || p === pages || Math.abs(p - page) <= window) numbers.push(p);
-    else if (numbers[numbers.length - 1] !== "…") numbers.push("…");
-  }
+  const numbers = pageWindow(page, pages);
 
   return (
     <nav className="flex flex-wrap items-center justify-center gap-1.5 text-sm" aria-label={t("pagination.label")}>

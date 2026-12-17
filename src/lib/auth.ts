@@ -62,6 +62,14 @@ export const auth = betterAuth({
         required: false,
         input: true,
       },
+      // Provperioden. Sätts av hooken nedan, och måste stå här för att alls skrivas:
+      // Better Auth sparar bara fält som finns i dess eget schema och kastar resten
+      // tyst. Utan dem fick inget konto någonsin sin provperiod. `input: false`, så
+      // att ingen kan ge sig själv Pro genom att skicka med fälten vid registrering
+      // eller via update-user. Inga defaultValue: Prisma-schemat har sina egna.
+      plan: { type: "string", required: false, input: false },
+      planSource: { type: "string", required: false, input: false },
+      planExpiresAt: { type: "date", required: false, input: false },
     },
   },
   databaseHooks: {

@@ -1,6 +1,6 @@
 /**
- * Spelar in sökfilmen: en sökning på ort, område och antal rum, scroll genom
- * träffarna och in på en av dem – i ljust läge, i en enda tagning.
+ * Spelar in sökfilmen: en sökning på en ort, scroll genom träffarna och in på den
+ * första lägenheten på en viss gata – i ljust läge, i en enda tagning.
  *
  *   node scripts/promo/record-sokfilm.mjs
  *
@@ -15,24 +15,25 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BASE, OUT, launch, record, settle, sleep, swipe, swipeX, tap, type } from "./lib.mjs";
+import { BASE, OUT, launch, record, settle, sleep, swipe, swipeX, tap } from "./lib.mjs";
 
 /**
- * Sökningen: Vallentuna, Kristineberg, 3–5 rum. Gav 19 nybyggda femmor på
- * Gullrisvägen den 18 december 2026, med sista dag att söka den 20 december.
+ * Sökningen: hela Vallentuna, utan område och antal rum. Den 18 december 2026 gav
+ * det 26 träffar – Fornminnesvägen och Gärdesvägen i Vallentuna C först, sedan 19
+ * nybyggda femmor på Gullrisvägen. En snävare sökning (Kristineberg, eller 3–5
+ * rum) gav bara Gullrisvägen, och scrollningen visade samma hus om och om igen.
  */
-const SEARCH = { kommun: "Vallentuna", stadsdel: "Kristineberg", minRum: "3", maxRum: "5" };
+const KOMMUN = "Vallentuna";
 
 /**
- * Annonsen filmen går in på: Gullrisvägen 21, 5 rok, 118 m², nyproduktion med
- * balkong och 18 bilder. Den nionde träffen, så scrollningen hinner visa åtta
- * andra först. Byt den när den gått ut.
+ * Filmen går in på den första träffen på den här gatan – den åttonde, så att
+ * scrollningen visar ett par andra hus först. Söks fram vid inspelningen, så att
+ * en ny eller borttagen annons inte kräver ett nytt id här.
  */
-const FEATURED = "stockholm:310442";
-const FEATURED_PATH = `/lagenheter/${encodeURIComponent(FEATURED)}`;
+const STREET = "Gullrisvägen";
 
-/** Ett kort i taget i bild, ungefär: så långt scrollar varje svep. */
-const SWIPE_PX = 560;
+/** Ungefär två kort: så långt scrollar varje svep. Ett kort åt gången tog för lång tid. */
+const SWIPE_PX = 1050;
 
 const { browser, context, page } = await launch({ theme: "light" });
 try {
@@ -61,54 +62,40 @@ try {
 
     // Ort
     mark("kommun");
-    await tap(page, form.getByRole("button", { name: "Alla kommuner" }), { after: 600 });
-    const search = form.getByPlaceholder("Sök…").first();
-    if (await search.isVisible()) await type(page, search, SEARCH.kommun, 120);
-    await sleep(400);
-    await tap(page, form.getByRole("button", { name: new RegExp(`^${SEARCH.kommun}\\b`) }).first(), { after: 700 });
-    await tap(page, form.getByRole("button", { name: "Stäng" }).first(), { after: 600 });
-
-    // Område: skrivs i sökrutan, så att det syns att man kan leta bland många.
-    mark("omrade");
-    await tap(page, form.getByRole("button", { name: "Alla områden i valda kommuner" }), { after: 600 });
-    const areaSearch = form.getByPlaceholder("Sök…").last();
-    await tap(page, areaSearch, { after: 200 });
-    await type(page, areaSearch, SEARCH.stadsdel.slice(0, 6), 140);
-    await sleep(500);
-    await tap(page, form.getByRole("button", { name: new RegExp(`^${SEARCH.stadsdel}\\b`) }).first(), { after: 700 });
-    await tap(page, form.getByRole("button", { name: "Stäng" }).first(), { after: 600 });
-
-    // Antal rum
-    mark("rum");
-    const minRum = form.locator('input[name="minRum"]');
-    const maxRum = form.locator('input[name="maxRum"]');
-    await tap(page, minRum, { after: 200 });
-    await type(page, minRum, SEARCH.minRum, 160);
-    await sleep(300);
-    await tap(page, maxRum, { after: 200 });
-    await type(page, maxRum, SEARCH.maxRum, 160);
-    await sleep(500);
-    await page.keyboard.press("Tab").catch(() => undefined);
+    await tap(page, form.getByRole("button", { name: "Alla kommuner" }), { after: 700 });
+    await tap(page, form.getByRole("button", { name: new RegExp(`^${KOMMUN}\\b`) }).first(), { after: 800 });
+    await tap(page, form.getByRole("button", { name: "Stäng" }).first(), { after: 700 });
 
     mark("sok");
     await tap(page, form.getByRole("button", { name: "Visa lägenheter" }), { after: 300 });
-    await page.waitForURL(/minRum=3/);
+    await page.waitForURL(new RegExp(`kommuner=${KOMMUN}`));
     await settle(page, 2200);
     mark("traffar");
 
-    // Genom träffarna, ett kort i taget, fram till Gullrisvägen 21.
-    const card = page.locator(`a[href="${FEATURED_PATH}"]`).first();
+    // Den första träffen på gatan, och hur långt ned den ligger.
+    const links = page.locator('a[href^="/lagenheter/stockholm"]');
+    const href = await links.evaluateAll(
+      (as, street) => as.find((a) => a.textContent.includes(street))?.getAttribute("href"),
+      STREET,
+    );
+    if (!href) throw new Error(`Ingen träff på ${STREET} i ${KOMMUN}`);
+    const card = page.locator(`a[href="${href}"]`).first();
+    marks.annons = decodeURIComponent(href.split("/").pop());
+    marks.adress = (await card.innerText()).match(new RegExp(`${STREET} \\d+\\w*`))?.[0];
+    console.log(`Annonsen: ${marks.adress} (${marks.annons})`);
     const panel = await page.locator("[data-listings-panel]").evaluate((p) => p.offsetHeight);
     const target = await card.evaluate((a, panel) => a.closest("div").getBoundingClientRect().top + window.scrollY - panel - 70, panel);
+
+    // Genom träffarna, två kort per svep, fram till gatan.
     mark("scroll");
     while (true) {
       const left = target - (await page.evaluate(() => window.scrollY));
-      if (left <= SWIPE_PX * 1.4) {
+      if (left <= SWIPE_PX * 1.3) {
         await swipe(page, left, 1700);
         break;
       }
-      await swipe(page, SWIPE_PX, 1500);
-      await sleep(650);
+      await swipe(page, SWIPE_PX, 1600);
+      await sleep(450);
     }
     await sleep(1200);
 
@@ -117,7 +104,7 @@ try {
     await tap(page, card, { after: 1300 });
     mark("oppna");
     await tap(page, card, { after: 0 });
-    await page.waitForURL(new RegExp(encodeURIComponent(FEATURED)));
+    await page.waitForURL((url) => url.pathname === decodeURIComponent(href) || url.pathname === href);
     await settle(page, 2600);
     mark("annonsen");
 
@@ -131,12 +118,12 @@ try {
       await sleep(1100);
     }
 
-    // Nyckeltalen, chansen och knappen till förmedlingen.
+    // Nyckeltalen, chansen och knappen till förmedlingen. Stannar innan sidfoten.
     mark("detaljer");
     await swipe(page, 330, 1600);
     await sleep(2600);
     mark("karta");
-    await swipe(page, 420, 1700);
+    await swipe(page, 300, 1600);
     await sleep(2200);
     mark("slut");
   }, { lead: LEAD, tail: 800 });

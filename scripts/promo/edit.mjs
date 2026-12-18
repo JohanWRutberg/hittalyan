@@ -97,31 +97,35 @@ const FILMS = {
   },
 
   /**
-   * Sökfilmen, i ljust läge: en sökning på Vallentuna, Kristineberg och 3–5 rum,
-   * scroll genom träffarna och in på Gullrisvägen 21. Längre, sammanhängande
-   * sekvenser än i huvudfilmen, ur en enda tagning (record-sokfilm.mjs). Tiderna
-   * står i sok-tagning.json.
+   * Sökfilmen, i ljust läge: en sökning på Vallentuna, scroll förbi Fornminnesvägen
+   * och Gärdesvägen och in på den första lägenheten på Gullrisvägen (nummer 11).
+   * Längre, sammanhängande sekvenser än i huvudfilmen, ur en enda tagning
+   * (record-sokfilm.mjs). Tiderna står i sok-tagning.json.
+   *
+   * Chansmätaren hämtar färska kötider på annonssidan och kan då säga något annat
+   * än kortet i listan – Gullrisvägen 11 gick från "God chans" till "Liten chans".
+   * Texten ovanpå säger därför inget om hur chansen ser ut.
    */
   "sokfilm-30s": {
     theme: "light",
     clips: [
-      // Filtret: ort, område (skrivs in), antal rum och Sök – till träffarna.
-      { src: "sok-tagning", from: 1.0, to: 15.7, speed: 1.75 },
-      // Genom träffarna, kort för kort, fram till Gullrisvägen 21.
-      { src: "sok-tagning", from: 16.7, to: 32.5, speed: 2 },
+      // Filtret: Vallentuna och Sök – till träffarna.
+      { src: "sok-tagning", from: 1.0, to: 7.6, speed: 1.1 },
+      // Genom träffarna, två kort per svep, fram till Gullrisvägen.
+      { src: "sok-tagning", from: 7.6, to: 19.2, speed: 1.45 },
       // I normal fart: första trycket markerar huset på kartan, det andra öppnar.
-      { src: "sok-tagning", from: 32.5, to: 34.5 },
-      // Annonssidan, när den laddat klart: laddningsskelettet ser ut som ett fel.
-      // Bilderna, nyckeltalen, chansen och knappen till förmedlingen.
-      { src: "sok-tagning", from: 35.7, to: 50.4, speed: 1.75 },
-      { src: "slutskylt", from: 0, to: 3.3 },
+      // Slutar innan laddningshuset syns.
+      { src: "sok-tagning", from: 19.2, to: 21.6 },
+      // Annonssidan, när den laddat klart: bilderna, nyckeltalen, chansen och
+      // knappen till förmedlingen.
+      { src: "sok-tagning", from: 22.5, to: 37.5, speed: 1.5 },
+      { src: "slutskylt", from: 0, to: 3.6 },
     ],
     captions: [
-      { clip: 0, at: 0.3, until: 5.9, top: 100, wide: true, html: "Sök på <em>ort och område.</em>" },
-      { clip: 0, at: 6.1, until: 8.4, top: 100, wide: true, html: "Antal rum – <em>och sök.</em>" },
-      { clip: 1, at: 0.3, until: 4.2, top: 100, wide: true, html: "Alla träffar, <em>på kartan och i listan.</em>" },
-      { clip: 3, at: 0.2, until: 4.9, top: 100, wide: true, html: "Bilder, hyra och yta – <em>på ett ställe.</em>" },
-      { clip: 3, at: 5.3, until: 8.3, top: 100, wide: true, html: "Och din chans – <em>mot din egen kötid.</em>" },
+      { clip: 0, at: 0.3, until: 5.8, top: 100, wide: true, html: "Välj ort – <em>och sök.</em>" },
+      { clip: 1, at: 0.3, until: 4.5, top: 100, wide: true, html: "Alla träffar, <em>på kartan och i listan.</em>" },
+      { clip: 3, at: 0.2, until: 5.6, top: 100, wide: true, html: "Bilder, hyra och yta – <em>på ett ställe.</em>" },
+      { clip: 3, at: 6.2, until: 9.8, top: 100, wide: true, html: "Se din chans – <em>innan du söker.</em>" },
     ],
   },
 

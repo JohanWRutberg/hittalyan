@@ -3,7 +3,7 @@
 <!--
   Slutskylten i reklamfilmen: logotypens hus ritas upp, fönstren tänds ett i
   taget och namnet, erbjudandet och adressen tonar in. Färgerna är sajtens mörka
-  läge (globals.css). edit.mjs styr animationen bildruta för bildruta, så att
+  läge (globals.css), eller det ljusa med klassen "ljus" på body. edit.mjs styr animationen bildruta för bildruta, så att
   varje bildruta blir exakt likadan vid varje körning.
 -->
 <head>
@@ -30,6 +30,13 @@
     animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.2s both; }
   .url { margin-top: 26px; padding: 11px 26px; border-radius: 999px; background: var(--accent); color: var(--canvas);
     font-size: 20px; font-weight: 700; letter-spacing: -0.01em; animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.4s both; }
+
+  /* Ljust läge (sökfilmen): sajtens ljusa färger. Glorian får kantfärgen, eftersom
+     den ljusa tonplattan knappt syns mot den ljusa bakgrunden. */
+  .ljus { --canvas: #f5f9fb; --ink: #0f172a; --muted: #64748b; --accent: #136558; --accent-soft: #b0e6d6; --glow: #f59e0b;
+    background: radial-gradient(70% 42% at 50% 40%, rgba(19, 101, 88, 0.08), transparent 70%), var(--canvas); }
+  .ljus .halo { filter: blur(34px); }
+  .ljus .url { color: #ffffff; }
 
   /* Bumpern på 6 s har bara namnet och adressen. */
   .utan-erbjudande .offer { display: none; }

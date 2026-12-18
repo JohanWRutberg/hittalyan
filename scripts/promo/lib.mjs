@@ -31,23 +31,29 @@ export const OUT = process.env.PROMO_OUT ?? join(process.env.HOME, "Movies", "hi
 const VIEWPORT = { width: 414, height: 736 };
 const SCALE = 1080 / 414;
 
-/** Tryckmarkören: en mjuk cirkel där tummen hade tryckt. Läggs in på varje sida. */
-const TOUCH_SCRIPT = () => {
+/**
+ * Tryckmarkören: en mjuk cirkel där tummen hade tryckt. Läggs in på varje sida.
+ * Vit mot det mörka läget och mörk mot det ljusa – en vit cirkel försvinner mot
+ * en vit sida.
+ */
+const TOUCH_SCRIPT = (theme) => {
   try {
-    localStorage.setItem("hl_theme", "dark");
+    localStorage.setItem("hl_theme", theme);
   } catch {
     // Scen 1 är en lokal fil utan localStorage.
   }
+  const c = theme === "light" ? "15,23,42" : "255,255,255";
+  const [fill, ring, glow, pressed] = theme === "light" ? [0.16, 0.5, 0.18, 0.26] : [0.32, 0.75, 0.25, 0.45];
   const install = () => {
     if (document.getElementById("promo-touch")) return;
     const style = document.createElement("style");
     style.textContent = `
       #promo-touch { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px;
-        border-radius: 999px; background: rgba(255,255,255,.32); border: 2px solid rgba(255,255,255,.75);
-        box-shadow: 0 0 18px rgba(255,255,255,.25); pointer-events: none; z-index: 2147483647;
+        border-radius: 999px; background: rgba(${c},${fill}); border: 2px solid rgba(${c},${ring});
+        box-shadow: 0 0 18px rgba(${c},${glow}); pointer-events: none; z-index: 2147483647;
         opacity: 0; transform: scale(.6); transition: opacity .18s ease, transform .18s ease; }
       #promo-touch.on { opacity: 1; transform: scale(1); }
-      #promo-touch.press { transform: scale(.82); background: rgba(255,255,255,.45); }
+      #promo-touch.press { transform: scale(.82); background: rgba(${c},${pressed}); }
       /* Vercels verktygsfält och Nexts utvecklarmarkör ska aldrig synas i filmen. */
       vercel-live-feedback, nextjs-portal { display: none !important; }`;
     document.head.appendChild(style);
@@ -59,18 +65,19 @@ const TOUCH_SCRIPT = () => {
   else install();
 };
 
-export async function launch({ login = true } = {}) {
+/** `theme` är sajtens läge i inspelningen: "dark" (huvudfilmen) eller "light". */
+export async function launch({ login = true, theme = "dark" } = {}) {
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: SCALE,
     isMobile: true,
     hasTouch: true,
-    colorScheme: "dark",
+    colorScheme: theme,
     locale: "sv-SE",
     timezoneId: "Europe/Stockholm",
   });
-  await context.addInitScript(TOUCH_SCRIPT);
+  await context.addInitScript(TOUCH_SCRIPT, theme);
   const page = await context.newPage();
   if (login) {
     const password = process.env.PROMO_DEMO_PASSWORD;
@@ -208,5 +215,33 @@ export async function swipe(page, dy, ms = 1400) {
       }),
     [dy, ms, y0, vp.height],
   );
+  await touchEnd(page);
+}
+
+/**
+ * Sveper i sidled med ett riktigt finger, t.ex. i bildspelet på en annons. Går via
+ * Chromes beröringshändelser, som blir pekarhändelser i sidan – samma väg som en
+ * telefon, så att bilden följer fingret och glider på plats av sig själv.
+ * `dx` i CSS-punkter, negativt åt vänster (nästa bild).
+ */
+export async function swipeX(page, x, y, dx, ms = 420) {
+  const cdp = await page.context().newCDPSession(page);
+  const point = (px) => [{ x: px, y, radiusX: 12, radiusY: 12, force: 1, id: 1 }];
+  await touchAt(page, x, y);
+  await sleep(220);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(x) });
+  const steps = Math.max(8, Math.round(ms / 16));
+  for (let i = 1; i <= steps; i++) {
+    const p = i / steps;
+    const px = x + dx * (1 - Math.pow(1 - p, 2));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(px) });
+    await page.evaluate((px) => {
+      const d = document.getElementById("promo-touch");
+      if (d) d.style.left = `${px}px`;
+    }, px);
+    await sleep(ms / steps);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
   await touchEnd(page);
 }

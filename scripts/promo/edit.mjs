@@ -96,6 +96,35 @@ const FILMS = {
     ],
   },
 
+  /**
+   * Sökfilmen, i ljust läge: en sökning på Vallentuna, Kristineberg och 3–5 rum,
+   * scroll genom träffarna och in på Gullrisvägen 21. Längre, sammanhängande
+   * sekvenser än i huvudfilmen, ur en enda tagning (record-sokfilm.mjs). Tiderna
+   * står i sok-tagning.json.
+   */
+  "sokfilm-30s": {
+    theme: "light",
+    clips: [
+      // Filtret: ort, område (skrivs in), antal rum och Sök – till träffarna.
+      { src: "sok-tagning", from: 1.0, to: 15.7, speed: 1.75 },
+      // Genom träffarna, kort för kort, fram till Gullrisvägen 21.
+      { src: "sok-tagning", from: 16.7, to: 32.5, speed: 2 },
+      // I normal fart: första trycket markerar huset på kartan, det andra öppnar.
+      { src: "sok-tagning", from: 32.5, to: 34.5 },
+      // Annonssidan, när den laddat klart: laddningsskelettet ser ut som ett fel.
+      // Bilderna, nyckeltalen, chansen och knappen till förmedlingen.
+      { src: "sok-tagning", from: 35.7, to: 50.4, speed: 1.75 },
+      { src: "slutskylt", from: 0, to: 3.3 },
+    ],
+    captions: [
+      { clip: 0, at: 0.3, until: 5.9, top: 100, wide: true, html: "Sök på <em>ort och område.</em>" },
+      { clip: 0, at: 6.1, until: 8.4, top: 100, wide: true, html: "Antal rum – <em>och sök.</em>" },
+      { clip: 1, at: 0.3, until: 4.2, top: 100, wide: true, html: "Alla träffar, <em>på kartan och i listan.</em>" },
+      { clip: 3, at: 0.2, until: 4.9, top: 100, wide: true, html: "Bilder, hyra och yta – <em>på ett ställe.</em>" },
+      { clip: 3, at: 5.3, until: 8.3, top: 100, wide: true, html: "Och din chans – <em>mot din egen kötid.</em>" },
+    ],
+  },
+
   /** Påminnelse till dem som sett huvudfilmen: bara notisen och namnet. */
   "bumper-6s": {
     clips: [
@@ -118,7 +147,18 @@ function geistFontFace() {
   return `@font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${data}) format("woff2"); }`;
 }
 
-function captionPage(fontFace, c) {
+/**
+ * Textrutornas färger: sajtens mörka eller ljusa läge (globals.css), efter filmen.
+ * I ljust läge är rutan vit med en mjukare skugga – en mörk ruta mot en ljus sida
+ * hade sett ut som ett annat program.
+ */
+const CAPTION_COLORS = {
+  dark: { bg: "#0f1720", border: "rgba(95, 208, 182, 0.30)", shadow: "0 12px 32px rgba(0, 0, 0, 0.45)", ink: "#e6edf3", muted: "#94a3b8", accent: "#5fd0b6" },
+  light: { bg: "#ffffff", border: "#b0e6d6", shadow: "0 12px 32px rgba(15, 23, 42, 0.16)", ink: "#0f172a", muted: "#64748b", accent: "#136558" },
+};
+
+function captionPage(fontFace, c, theme = "dark") {
+  const k = CAPTION_COLORS[theme];
   return `<!doctype html><html lang="sv"><head><meta charset="utf-8"><style>
     ${fontFace}
     * { box-sizing: border-box; margin: 0; }
@@ -126,14 +166,14 @@ function captionPage(fontFace, c) {
     .cap {
       position: absolute; left: 50%; top: ${c.top}px; transform: translateX(-50%);
       width: max-content; max-width: 362px; padding: 13px 20px 15px; border-radius: 20px;
-      background: #0f1720; border: 1px solid rgba(95, 208, 182, 0.30);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      font-family: Geist, system-ui, sans-serif; color: #e6edf3; text-align: center;
+      background: ${k.bg}; border: 1px solid ${k.border};
+      box-shadow: ${k.shadow};
+      font-family: Geist, system-ui, sans-serif; color: ${k.ink}; text-align: center;
     }
     .cap.wide { left: 10px; right: 10px; width: auto; max-width: none; transform: none; }
-    .pre { font-size: 13px; font-weight: 500; color: #94a3b8; letter-spacing: -0.01em; margin-bottom: 6px; white-space: nowrap; }
+    .pre { font-size: 13px; font-weight: 500; color: ${k.muted}; letter-spacing: -0.01em; margin-bottom: 6px; white-space: nowrap; }
     .main { font-size: ${c.size ?? 30}px; font-weight: 700; line-height: 1.12; letter-spacing: -0.025em; text-wrap: balance; }
-    em { font-style: normal; color: #5fd0b6; }
+    em { font-style: normal; color: ${k.accent}; }
   </style></head><body><div class="cap${c.wide ? " wide" : ""}">${c.pre ? `<div class="pre">${c.pre}</div>` : ""}<div class="main">${c.html}</div></div></body></html>`;
 }
 
@@ -143,12 +183,13 @@ function ffmpeg(args) {
 
 const frames = (seconds) => Math.round(seconds * FPS);
 
-async function renderEndCard(page, fontFace, clip, dir) {
+async function renderEndCard(page, fontFace, clip, dir, theme = "dark") {
   const { offer = true, speed = 1 } = clip.endCard ?? {};
   mkdirSync(dir);
   await page.goto(pathToFileURL(join(import.meta.dirname, "slutskylt.html")).href);
   await page.addStyleTag({ content: fontFace });
   await page.evaluate((offer) => document.body.classList.toggle("utan-erbjudande", !offer), offer);
+  await page.evaluate((light) => document.body.classList.toggle("ljus", light), theme === "light");
   await page.evaluate(() => document.fonts.ready);
   // Animationerna står still och flyttas fram en bildruta i taget.
   for (let f = 0; f < frames(clip.to); f++) {
@@ -165,7 +206,7 @@ async function renderEndCard(page, fontFace, clip, dir) {
   return out;
 }
 
-async function makeFilm(name, { clips, captions }, page, fontFace) {
+async function makeFilm(name, { clips, captions, theme = "dark" }, page, fontFace) {
   const work = join(OUT, ".klipp", name);
   mkdirSync(work, { recursive: true });
 
@@ -176,7 +217,7 @@ async function makeFilm(name, { clips, captions }, page, fontFace) {
 
   // Texterna, som genomskinliga bilder i full storlek.
   for (const [i, c] of captions.entries()) {
-    await page.setContent(captionPage(fontFace, c));
+    await page.setContent(captionPage(fontFace, c, theme));
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: join(work, `text${i}.png`), omitBackground: true });
   }
@@ -185,7 +226,7 @@ async function makeFilm(name, { clips, captions }, page, fontFace) {
   const parts = [];
   for (const [i, c] of clips.entries()) {
     const input = c.src === "slutskylt"
-      ? await renderEndCard(page, fontFace, c, join(work, `slutskylt${i}`))
+      ? await renderEndCard(page, fontFace, c, join(work, `slutskylt${i}`), theme)
       : join(OUT, `${c.src}.mp4`);
     const n = frames((c.to - c.from) / (c.speed ?? 1));
     const filters = [`setpts=(PTS-STARTPTS)/${c.speed ?? 1}`, `fps=${FPS}`];
@@ -197,12 +238,16 @@ async function makeFilm(name, { clips, captions }, page, fontFace) {
         `zoompan=z='1+${c.zoom.to - 1}*${ease}':x='iw/2-iw/zoom/2':y='min(max(${c.zoom.y * 2}-ih/zoom/2,0),ih-ih/zoom)':d=1:s=${W}x${H}:fps=${FPS}`,
       );
     }
-    filters.push(`scale=${W}:${H}:flags=lanczos`, "setsar=1", "format=yuv420p");
+    // Alla delar till samma färgomfång (TV, 16–235). Inspelningarna är JPEG-bilder
+    // i fullt omfång, slutskylten är det inte, och den sammansatta filmen ärver
+    // första delens märkning: slutskylten visades då urblekt – den ljusa blev grå
+    // och den mörka gråsvart.
+    filters.push(`scale=${W}:${H}:flags=lanczos:out_range=tv`, "setsar=1", "format=yuv420p");
     const part = join(work, `del${i}.mp4`);
     ffmpeg([
       "-ss", String(c.from), "-t", String(c.to - c.from + 0.2), "-i", input,
       "-vf", filters.join(","), "-frames:v", String(n), "-an",
-      "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-r", String(FPS), part,
+      "-c:v", "libx264", "-preset", "medium", "-crf", "12", "-r", String(FPS), "-color_range", "tv", part,
     ]);
     parts.push({ part, start: 0, length: n / FPS });
   }
@@ -238,7 +283,7 @@ async function makeFilm(name, { clips, captions }, page, fontFace) {
     "-filter_complex", graph.join(";"),
     "-map", "[ut]", "-map", `${captions.length + 1}:a`, "-t", t.toFixed(3),
     "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "15M", "-bufsize", "30M",
-    "-profile:v", "high", "-r", String(FPS), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", film,
+    "-profile:v", "high", "-r", String(FPS), "-color_range", "tv", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", film,
   ]);
   console.log(`${film} (${t.toFixed(2)} s)`);
 }

@@ -68,6 +68,7 @@ export function captionOf(l: Listing, region: Region): string {
     l.hyresvard ? `Hyresvärd: ${l.hyresvard}` : null,
     "",
     howToApply,
+    "",
     // Länkar i texten går inte att klicka på. Länken i profilen leder till
     // hittalyan.se/instagram, där lägenheten ligger överst.
     "👉 Se lägenheten på hittalyan.se – länken finns i vår bio.",

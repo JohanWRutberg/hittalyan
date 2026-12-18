@@ -12,8 +12,9 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 const PENDING_HOURS = 20;
 
 /** Sidan där förslaget granskas och publiceras. Länken i mailet går hit. */
-export const reviewUrl = (p: Pick<InstagramPost, "id" | "token">) =>
-  `${appUrl}/instagram/${p.id}?t=${encodeURIComponent(p.token)}`;
+export const reviewPath = (p: Pick<InstagramPost, "id" | "token">) =>
+  `/instagram/${p.id}?t=${encodeURIComponent(p.token)}`;
+export const reviewUrl = (p: Pick<InstagramPost, "id" | "token">) => `${appUrl}${reviewPath(p)}`;
 
 /**
  * Bilderna i den ordning Instagram ska visa dem: annonsens foton, gjorda

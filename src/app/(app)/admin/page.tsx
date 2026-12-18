@@ -10,6 +10,7 @@ import { describePlan, planState } from "@/lib/plan";
 import type { Locale } from "@/i18n/config";
 import { MARKETS, marketInfo, marketOf } from "@/lib/markets";
 import { PUSH_DELIVERABLE } from "@/lib/poll";
+import { reviewPath } from "@/lib/instagram/posts";
 
 /**
  * Knappen "kör hämtning" anropar runPoll() som en server action, alltså mot den
@@ -31,7 +32,7 @@ export default async function AdminPage() {
   const session = await requireSession();
   if (session.user.role !== "admin") redirect("/lagenheter");
 
-  const [users, runs, stats, perMarket] = await Promise.all([
+  const [users, runs, stats, perMarket, igPosts] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -61,6 +62,14 @@ export default async function AdminPage() {
       }),
     ]),
     prisma.listing.groupBy({ by: ["market"], where: { active: true }, _count: { _all: true } }),
+    // Dagens Instagramförslag nås annars bara via länken i mailet. Bortvalda
+    // förslag har ersatts av ett annat och visas inte.
+    prisma.instagramPost.findMany({
+      where: { status: { not: "rejected" } },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, token: true, status: true, caption: true, createdAt: true, permalink: true, error: true },
+    }),
   ]);
   const [active, totalListings, activeWatches, sentNotifications, pendingNotifications] = stats;
   const activeByMarket = new Map(perMarket.map((r) => [r.market, r._count._all]));
@@ -99,6 +108,46 @@ export default async function AdminPage() {
             </span>
           ))}
         </div>
+      </FadeIn>
+
+      <FadeIn delay={0.14} className="card overflow-hidden">
+        <div className="border-b border-line px-6 py-4">
+          <h2 className="text-lg font-semibold">{t("instagram.title")}</h2>
+          <p className="text-sm text-muted">{t("instagram.lead")}</p>
+        </div>
+        {igPosts.length === 0 ? (
+          <p className="px-6 py-6 text-center text-sm text-muted">{t("instagram.none")}</p>
+        ) : (
+          <ul className="divide-y divide-line text-sm">
+            {igPosts.map((p) => {
+              // Rubriken är textens första rad, utan huset framför.
+              const headline = p.caption.split("\n")[0].replace(/^\p{Extended_Pictographic}\s*/u, "");
+              const open = p.status === "pending" || p.status === "failed" || p.status === "publishing";
+              const known = ["pending", "publishing", "published", "expired", "failed"].includes(p.status);
+              return (
+                <li key={p.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 ${p.status === "failed" ? "bg-danger-soft/50" : ""}`}>
+                  <span className="w-36 shrink-0 text-muted">{formatDateTime(p.createdAt, locale)}</span>
+                  <span className="min-w-0 flex-1 font-medium">{headline}</span>
+                  <span
+                    className={`chip ${p.status === "pending" ? "border-warn-line bg-warn-soft text-warn" : p.status === "failed" ? "border-danger-line bg-danger-soft text-danger" : p.status === "published" ? "border-accent-line bg-accent-soft text-accent" : ""}`}
+                    title={p.error ?? undefined}
+                  >
+                    {known ? t(`instagram.status.${p.status}` as "instagram.status.pending") : p.status}
+                  </span>
+                  {open ? (
+                    <a href={reviewPath(p)} className="font-semibold text-accent hover:underline">
+                      {t("instagram.review")}
+                    </a>
+                  ) : p.permalink ? (
+                    <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                      {t("instagram.open")}
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </FadeIn>
 
       <FadeIn delay={0.15} className="card overflow-hidden">

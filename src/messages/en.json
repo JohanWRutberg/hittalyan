@@ -760,6 +760,20 @@
       "ok": "OK",
       "failed": "Error",
       "undelivered": "Undelivered"
+    },
+    "instagram": {
+      "title": "Instagram",
+      "lead": "Latest proposals. Review from here if the email didn't arrive.",
+      "none": "No proposals yet. Cron makes one every morning at 07:30.",
+      "review": "Review",
+      "open": "Open on Instagram",
+      "status": {
+        "pending": "Awaiting decision",
+        "publishing": "Publishing",
+        "published": "Published",
+        "expired": "Expired",
+        "failed": "Failed"
+      }
     }
   },
   "errors": {

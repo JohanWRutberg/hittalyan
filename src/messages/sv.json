@@ -760,6 +760,20 @@
       "ok": "OK",
       "failed": "Fel",
       "undelivered": "Ej levererade"
+    },
+    "instagram": {
+      "title": "Instagram",
+      "lead": "Senaste förslagen. Granska härifrån om mailet inte kommit fram.",
+      "none": "Inga förslag än. Cron tar fram ett varje morgon kl. 07.30.",
+      "review": "Granska",
+      "open": "Öppna på Instagram",
+      "status": {
+        "pending": "Väntar på beslut",
+        "publishing": "Publiceras",
+        "published": "Publicerat",
+        "expired": "Gick ut",
+        "failed": "Misslyckades"
+      }
     }
   },
   "errors": {

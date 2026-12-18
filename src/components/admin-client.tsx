@@ -3,8 +3,8 @@
 import { useActionState, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { RefreshCw, ShieldOff, ShieldCheck, Trash2, UserCog } from "lucide-react";
-import { adminBan, adminDeleteUser, adminRunPoll, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
-import { Crown } from "lucide-react";
+import { adminBan, adminDeleteUser, adminProposeInstagram, adminRunPoll, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
+import { Crown, Plus } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -19,6 +19,39 @@ export function RunPollButton() {
         <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} /> {pending ? t("running") : t("runPoll")}
       </button>
       {state?.summary && <span className="text-sm text-accent">{state.summary}</span>}
+      {state?.error && <span className="text-sm text-danger">{state.error}</span>}
+    </form>
+  );
+}
+
+/**
+ * Tar fram ett Instagramförslag utöver dagens och skickar vidare till
+ * granskningssidan. Med `regions` en knapp per region (adminportalen), med
+ * `listingId` en knapp för just den annonsen (annonssidan).
+ */
+export function InstagramPropose({ regions, listingId }: { regions?: { value: string; label: string }[]; listingId?: string }) {
+  const t = useTranslations("admin.instagram");
+  const [state, action, pending] = useActionState(adminProposeInstagram, undefined);
+  usePageLoading(pending, t("proposing"));
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2">
+      {listingId ? (
+        <>
+          <input type="hidden" name="listingId" value={listingId} />
+          <button type="submit" disabled={pending} className="btn-ghost px-3 py-1.5 text-sm">
+            <Plus className="size-4" /> {t("proposeListing")}
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="text-sm text-muted">{t("propose")}</span>
+          {regions?.map((r) => (
+            <button key={r.value} type="submit" name="region" value={r.value} disabled={pending} className="btn-ghost px-3 py-1.5 text-sm">
+              <Plus className="size-4" /> {r.label}
+            </button>
+          ))}
+        </>
+      )}
       {state?.error && <span className="text-sm text-danger">{state.error}</span>}
     </form>
   );

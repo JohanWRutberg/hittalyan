@@ -772,8 +772,15 @@
         "publishing": "Publishing",
         "published": "Published",
         "expired": "Expired",
-        "failed": "Failed"
-      }
+        "failed": "Failed",
+        "rejected": "Rejected"
+      },
+      "propose": "New proposal:",
+      "proposing": "Finding a proposal …",
+      "proposeListing": "Propose for Instagram",
+      "noneInRegion": "No suitable listings in {region} right now.",
+      "notEligible": "Can't be shown on Instagram: the area, number of photos, last day or queue doesn't meet the rules.",
+      "alreadyProposed": "Already proposed for Instagram ({status})."
     }
   },
   "errors": {

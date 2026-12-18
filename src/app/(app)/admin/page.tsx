@@ -4,13 +4,14 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { dayAgo, formatDate, formatDateTime } from "@/lib/format";
-import { RunPollButton, UserActions } from "@/components/admin-client";
+import { InstagramPropose, RunPollButton, UserActions } from "@/components/admin-client";
 import { FadeIn } from "@/components/motion";
 import { describePlan, planState } from "@/lib/plan";
 import type { Locale } from "@/i18n/config";
 import { MARKETS, marketInfo, marketOf } from "@/lib/markets";
 import { PUSH_DELIVERABLE } from "@/lib/poll";
 import { reviewPath } from "@/lib/instagram/posts";
+import { REGIONS, REGION_NAME } from "@/lib/instagram/areas";
 
 /**
  * Knappen "kör hämtning" anropar runPoll() som en server action, alltså mot den
@@ -114,6 +115,9 @@ export default async function AdminPage() {
         <div className="border-b border-line px-6 py-4">
           <h2 className="text-lg font-semibold">{t("instagram.title")}</h2>
           <p className="text-sm text-muted">{t("instagram.lead")}</p>
+          <div className="mt-3">
+            <InstagramPropose regions={REGIONS.map((r) => ({ value: r, label: REGION_NAME[r] }))} />
+          </div>
         </div>
         {igPosts.length === 0 ? (
           <p className="px-6 py-6 text-center text-sm text-muted">{t("instagram.none")}</p>

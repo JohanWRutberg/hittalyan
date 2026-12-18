@@ -772,8 +772,15 @@
         "publishing": "Publiceras",
         "published": "Publicerat",
         "expired": "Gick ut",
-        "failed": "Misslyckades"
-      }
+        "failed": "Misslyckades",
+        "rejected": "Bortvald"
+      },
+      "propose": "Nytt förslag:",
+      "proposing": "Tar fram förslag …",
+      "proposeListing": "Föreslå på Instagram",
+      "noneInRegion": "Inga lämpliga annonser i {region} just nu.",
+      "notEligible": "Kan inte visas på Instagram: området, antalet bilder, sista dagen eller kön stämmer inte med reglerna.",
+      "alreadyProposed": "Redan föreslagen på Instagram ({status})."
     }
   },
   "errors": {

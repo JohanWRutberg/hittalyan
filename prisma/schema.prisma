@@ -345,6 +345,9 @@ model InstagramPost {
   images      String[]
   /// Hemlig nyckel i godkännandelänken. Länken fungerar utan inloggning.
   token       String
+  /// Framtaget för hand i adminportalen, utöver dagens förslag. Ett sådant
+  /// hindrar inte morgonens förslag och läggs inte undan av det.
+  manual      Boolean   @default(false)
   createdAt   DateTime  @default(now())
   decidedAt   DateTime?
   publishedAt DateTime?

@@ -13,6 +13,8 @@ import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
 import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
+import { proposeExtra, reviewPath } from "@/lib/instagram/posts";
+import { REGIONS, REGION_NAME, type Region } from "@/lib/instagram/areas";
 
 export type ActionState = { error?: string; ok?: boolean; summary?: string } | undefined;
 
@@ -170,6 +172,25 @@ export async function adminSetPlan(userId: string, plan: "free" | "pro", months:
   const planExpiresAt = plan === "pro" && months ? new Date(Date.now() + months * 30 * 86_400_000) : null;
   await prisma.user.update({ where: { id: userId }, data: { plan, planSource: "admin", planExpiresAt } });
   revalidatePath("/admin");
+}
+
+/**
+ * Ett Instagramförslag utöver dagens: bästa annonsen i en region, eller en
+ * bestämd annons från annonssidan. Skickar vidare till granskningssidan.
+ */
+export async function adminProposeInstagram(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const given = String(form.get("region") ?? "");
+  const region = (REGIONS as readonly string[]).includes(given) ? (given as Region) : undefined;
+  const listingId = String(form.get("listingId") ?? "") || undefined;
+  if (!region && !listingId) return { error: "Ingen region vald." };
+  const post = await proposeExtra({ region, listingId });
+  if (!post) {
+    const t = await getTranslations("admin.instagram");
+    return { error: listingId ? t("notEligible") : t("noneInRegion", { region: REGION_NAME[region!] }) };
+  }
+  revalidatePath("/admin");
+  redirect(reviewPath(post));
 }
 
 export async function adminRunPoll(): Promise<ActionState> {

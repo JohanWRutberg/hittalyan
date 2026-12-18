@@ -47,8 +47,11 @@ function scoreOf(l: Listing, now: number): number {
  *   fördröjningen för utloggade.
  * - Minst två dagar kvar att söka, för de köer som har en sista dag.
  * - Aldrig en annons som redan föreslagits, oavsett om den publicerades.
+ *
+ * Bara den bästa lägenheten per hus tas med, utom med `allDoors`: då finns
+ * alla, för när någon valt en bestämd dörr duger den lika bra.
  */
-export async function candidates(now = new Date()): Promise<Candidate[]> {
+export async function candidates(now = new Date(), { allDoors = false } = {}): Promise<Candidate[]> {
   const t = now.getTime();
   const [rows, used] = await Promise.all([
     prisma.listing.findMany({
@@ -82,8 +85,8 @@ export async function candidates(now = new Date()): Promise<Candidate[]> {
     const region = areaOf(listing);
     if (!region) continue;
     const candidate = { listing, region, score: scoreOf(listing, t) };
-    const seen = best.get(key);
-    if (!seen || candidate.score > seen.score) best.set(key, candidate);
+    const seen = best.get(allDoors ? listing.id : key);
+    if (!seen || candidate.score > seen.score) best.set(allDoors ? listing.id : key, candidate);
   }
   return [...best.values()].sort((a, b) => b.score - a.score);
 }

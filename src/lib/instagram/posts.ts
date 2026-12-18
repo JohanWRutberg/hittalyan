@@ -5,11 +5,14 @@ import { sendOwnerMail } from "@/lib/notify";
 import { captionOf, headlineOf } from "./caption";
 import { publishCarousel } from "./graph";
 import { MAX_PHOTOS, candidates, pickListing, type Candidate } from "./select";
+import type { Region } from "./areas";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 /** Ett förslag som ingen tagit ställning till gäller i knappt ett dygn. */
 const PENDING_HOURS = 20;
+/** Förslag som tagits fram för hand får ligga kvar längre, men inte för evigt. */
+const MANUAL_PENDING_DAYS = 3;
 
 /** Sidan där förslaget granskas och publiceras. Länken i mailet går hit. */
 export const reviewPath = (p: Pick<InstagramPost, "id" | "token">) =>
@@ -36,7 +39,7 @@ const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Sparar ett förslag. Utan kandidat väljs dagens annons enligt turordningen. */
-async function createPost(chosen?: Candidate): Promise<InstagramPost | null> {
+async function createPost(chosen?: Candidate, manual = false): Promise<InstagramPost | null> {
   const pick = chosen ?? (await pickListing());
   if (!pick) return null;
   const { listing, region } = pick;
@@ -47,6 +50,7 @@ async function createPost(chosen?: Candidate): Promise<InstagramPost | null> {
       caption: captionOf(listing, region),
       images: listing.images.slice(0, MAX_PHOTOS),
       token: randomBytes(24).toString("base64url"),
+      manual,
     },
   });
 }
@@ -76,15 +80,38 @@ async function sendPreview(post: InstagramPost, headline: string) {
  */
 export async function proposeDailyPost(now = new Date()) {
   const fresh = new Date(now.getTime() - PENDING_HOURS * 3_600_000);
-  const waiting = await prisma.instagramPost.findFirst({ where: { status: "pending", createdAt: { gte: fresh } } });
+  const waiting = await prisma.instagramPost.findFirst({ where: { status: "pending", manual: false, createdAt: { gte: fresh } } });
   if (waiting) return { status: "waiting" as const, postId: waiting.id };
-  await prisma.instagramPost.updateMany({ where: { status: "pending" }, data: { status: "expired", decidedAt: now } });
+  // Förslag tagna för hand får ligga kvar några dagar: de är ofta tänkta att
+  // publiceras utspritt, och en annons som lagts undan föreslås aldrig igen.
+  const manualCutoff = new Date(now.getTime() - MANUAL_PENDING_DAYS * 24 * 3_600_000);
+  await prisma.instagramPost.updateMany({
+    where: { status: "pending", OR: [{ manual: false }, { createdAt: { lt: manualCutoff } }] },
+    data: { status: "expired", decidedAt: now },
+  });
 
   const post = await createPost();
   if (!post) return { status: "none" as const };
   const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
   const mail = await sendPreview(post, listing ? headlineOf(listing) : post.listingId);
   return { status: "proposed" as const, postId: post.id, listingId: post.listingId, mailed: mail.ok, mailError: mail.error };
+}
+
+/**
+ * Ett förslag utöver dagens, framtaget i adminportalen: den bästa annonsen i en
+ * region, eller en bestämd annons. Ingen förhandsvisning mailas – den som tar
+ * fram förslaget skickas direkt till granskningssidan.
+ */
+export async function proposeExtra(choice: { region?: Region; listingId?: string }): Promise<InstagramPost | null> {
+  let chosen: Candidate | undefined;
+  if (choice.listingId) chosen = await eligibleCandidate(choice.listingId);
+  else if (choice.region) chosen = (await candidates()).find((c) => c.region === choice.region);
+  return chosen ? createPost(chosen, true) : null;
+}
+
+/** Annonsen som kandidat, om den får visas på Instagram enligt samma regler som urvalet. */
+export async function eligibleCandidate(listingId: string): Promise<Candidate | undefined> {
+  return (await candidates(new Date(), { allDoors: true })).find((c) => c.listing.id === listingId);
 }
 
 /**

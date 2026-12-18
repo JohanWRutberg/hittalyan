@@ -20,6 +20,8 @@ import { ListingsMap, type MapPoint } from "@/components/listings-map";
 import { LiveChance } from "@/components/live-chance";
 import { FavoriteButton } from "@/components/favorite-button";
 import { BackToList } from "@/components/back-to-list";
+import { InstagramPropose } from "@/components/admin-client";
+import { eligibleCandidate, reviewPath } from "@/lib/instagram/posts";
 
 /**
  * En enskild annons hos oss. Hit leder mail och push, så att den som klickar
@@ -59,11 +61,12 @@ export async function generateMetadata({ params }: PageProps<"/lagenheter/[id]">
 export default async function ListingPage({ params }: PageProps<"/lagenheter/[id]">) {
   const { id: rawId } = await params;
   const id = idOf(rawId);
-  const [listing, session, t, tc, locale] = await Promise.all([
+  const [listing, session, t, tc, tAdmin, locale] = await Promise.all([
     getListing(id),
     getSession(),
     getTranslations("listings"),
     getTranslations("common"),
+    getTranslations("admin.instagram"),
     getLocale() as Promise<Locale>,
   ]);
   if (!listing) notFound();
@@ -99,9 +102,13 @@ export default async function ListingPage({ params }: PageProps<"/lagenheter/[id
   // Utloggade: ingen chans och inget hjärta, precis som i listan.
   const me = session ? await getCurrentUser() : null;
   const canFavorite = !!me && hasPro(me);
-  const [queueDate, favorite] = await Promise.all([
+  const isAdmin = me?.role === "admin";
+  const [queueDate, favorite, igPost, igEligible] = await Promise.all([
     me ? getQueueDate(me.id, market) : null,
     canFavorite ? prisma.favorite.findFirst({ where: { userId: me!.id, listingId: listing.id }, select: { id: true } }) : null,
+    // Bara för admin: annonsen går att föreslå till Instagram härifrån.
+    isAdmin ? prisma.instagramPost.findUnique({ where: { listingId: listing.id }, select: { id: true, token: true, status: true } }) : null,
+    isAdmin ? eligibleCandidate(listing.id).then(Boolean) : false,
   ]);
   // Kötiden räknas på servern; se ChanceMeter om varför.
   const userYears = queueDate ? queueYears(queueDate) : null;
@@ -258,6 +265,25 @@ export default async function ListingPage({ params }: PageProps<"/lagenheter/[id
               </a>
               <p className="text-center text-xs text-muted">{t("detail.applyHint")}</p>
             </div>
+
+            {isAdmin && (
+              <div className="rounded-2xl border border-dashed border-line px-4 py-3 text-sm">
+                {igPost ? (
+                  <p className="text-muted">
+                    {tAdmin("alreadyProposed", { status: tAdmin(`status.${igPost.status}` as "status.pending") })}{" "}
+                    {(igPost.status === "pending" || igPost.status === "failed") && (
+                      <a href={reviewPath(igPost)} className="font-semibold text-accent hover:underline">
+                        {tAdmin("review")}
+                      </a>
+                    )}
+                  </p>
+                ) : igEligible ? (
+                  <InstagramPropose listingId={listing.id} />
+                ) : (
+                  <p className="text-muted">{tAdmin("notEligible")}</p>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

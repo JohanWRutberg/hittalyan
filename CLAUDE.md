@@ -633,6 +633,10 @@ en slutbild. Koden ligger i `src/lib/instagram/`.
   och minst två dagar kvar att söka. Samma hus visas aldrig två gånger – förmedlingarna
   lägger ofta ut tio likadana lägenheter på en adress. Regionerna (Stockholm,
   Göteborg, Uppsala, Skåne) turas om, inte köerna: HomeQ finns i alla regioner.
+- **Fler förslag för hand.** Adminportalen har en knapp per region, och annonssidan
+  en "Föreslå på Instagram" för admin. Sådana förslag har `manual` satt: de hindrar
+  inte morgonens förslag och läggs undan först efter tre dagar, inte nästa morgon.
+  Annonssidan säger också om annonsen inte klarar reglerna eller redan föreslagits.
 - **Länk i bio.** Länkar i inläggstexter går inte att klicka på. Profilens länk ska
   peka på `https://www.hittalyan.se/instagram`, som listar de publicerade inläggen och
   leder vidare till varje annons.

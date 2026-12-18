@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/poll", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/instagram", "schedule": "30 6 * * *" }
+    { "path": "/api/cron/instagram", "schedule": "30 6 * * *" },
+    { "path": "/api/cron/instagram/publish", "schedule": "30 16 * * *" }
   ]
 }

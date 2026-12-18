@@ -617,12 +617,19 @@ som kodar id:t (kolonet i `stockholm:123`).
 Ett inlägg om dagen på @hittalyan med en ledig lägenhet: annonsens bilder och sist
 en slutbild. Koden ligger i `src/lib/instagram/`.
 
-- **Inget publiceras utan att ägaren godkänt det.** Vercels cron (`/api/cron/instagram`,
-  06.30 UTC) väljer en annons och mailar en förhandsvisning till `CONTACT_EMAIL`.
-  Länken leder till `/instagram/<id>?t=<nyckel>`, där texten går att ändra, en
-  annan lägenhet går att välja och Publicera skickar inlägget. Länken fungerar utan
-  inloggning; nyckeln i adressen är behörigheten. Publiceringen är en POST, så att
-  mailtjänsters förhämtning av länkar aldrig kan publicera något.
+- **Ägaren får förslaget på morgonen, och det publiceras kl. 17 om hen inte gör
+  något.** Vercels cron (`/api/cron/instagram`, 06.30 UTC) väljer en annons och mailar
+  en förhandsvisning till `CONTACT_EMAIL`. Länken leder till `/instagram/<id>?t=<nyckel>`,
+  där texten går att ändra, en annan lägenhet går att välja, Publicera skickar inlägget
+  direkt och "Publicera inte i dag" stoppar det. Länken fungerar utan inloggning;
+  nyckeln i adressen är behörigheten. Allt sker med POST, så att mailtjänsters
+  förhämtning av länkar aldrig kan publicera något.
+- **Automatiskt kl. 17** (`autoPublishDue()`, `AUTO_PUBLISH_HOUR`, svensk tid även
+  sommartid): `/api/cron/instagram/publish` anropas var 30:e minut av GitHub-jobbet
+  och 16.30 UTC av Vercels cron som reserv, och gör ingenting före kl. 17. Bara
+  dagens förslag – inte de som tagits fram för hand – och bara om det fortfarande
+  väntar. Ägaren får ett mail med länken efteråt, eller med felet; ett misslyckat
+  förslag prövas inte igen av sig självt.
 - **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden – hela
   kranskommuner och Skåne, men i Stockholm, Göteborg, Uppsala, Malmö och Helsingborg
   bara namngivna stadsdelar – och har dessutom en spärrlista per kommun med Polisens

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { proposeAnother, publishPost, tokenMatches } from "@/lib/instagram/posts";
+import { proposeAnother, publishPost, skipPost, tokenMatches } from "@/lib/instagram/posts";
 
 /** Instagram tar högst 2 200 tecken i en inläggstext. */
 const MAX_CAPTION = 2200;
@@ -34,6 +34,13 @@ export async function publishAction(_prev: PublishState | undefined, form: FormD
   } catch (err) {
     return { error: (err as Error).message };
   }
+}
+
+/** Stoppar förslaget: inget inlägg i dag, och inget publiceras automatiskt. */
+export async function skipAction(form: FormData) {
+  const post = await authorizedPost(form);
+  await skipPost(post);
+  redirect(`/instagram/${post.id}?t=${encodeURIComponent(post.token)}`);
 }
 
 /** Byter mot den valda annonsen, eller nästa i turordningen, och visar det nya förslaget. */

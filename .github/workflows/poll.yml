@@ -65,6 +65,21 @@ jobs:
           done
           exit $fail
 
+      # Dagens Instagramförslag publiceras kl. 17 svensk tid om ingen tagit
+      # ställning till det. Endpointen vet själv vad klockan är och gör ingenting
+      # dessförinnan, så den anropas varje körning. Ett fel här ska inte göra
+      # pollningen röd: appen mailar själv om publiceringen misslyckas.
+      - name: Publicera dagens Instagraminlägg om det är dags
+        if: always()
+        continue-on-error: true
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 90 --location \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/instagram/publish"
+
   # GitHub pausar schemalagda jobb i publika repon efter 60 dagar utan commits, och då
   # stannar pollningen tyst (det hände 28 nov 2026). Att slå på workflowet via API:t
   # nollställer räkningen, så jobbet gör det självt två gånger i månaden – två gånger

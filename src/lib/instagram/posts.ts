@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { InstagramPost } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { sendOwnerMail } from "@/lib/notify";
+import { sendOwnerMail, sendOwnerNotice } from "@/lib/notify";
 import { captionOf, headlineOf } from "./caption";
 import { publishCarousel } from "./graph";
 import { MAX_PHOTOS, candidates, pickListing, type Candidate } from "./select";
@@ -13,6 +13,30 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 const PENDING_HOURS = 20;
 /** Förslag som tagits fram för hand får ligga kvar längre, men inte för evigt. */
 const MANUAL_PENDING_DAYS = 3;
+/**
+ * Dagens förslag publiceras av sig självt från den här timmen (svensk tid), om
+ * ägaren inte publicerat, bytt eller stoppat det före dess.
+ */
+export const AUTO_PUBLISH_HOUR = 17;
+
+/** Datum och timme i Sverige. Servern kör i UTC, och sommartiden flyttar timmen. */
+function stockholmClock(d: Date) {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return { day: `${part("year")}-${part("month")}-${part("day")}`, hour: Number(part("hour")) };
+}
+
+/** Dagens förslag publiceras automatiskt i kväll, om ingen hinner före. */
+export function autoPublishesToday(p: Pick<InstagramPost, "status" | "manual" | "createdAt">, now = new Date()): boolean {
+  return p.status === "pending" && !p.manual && stockholmClock(p.createdAt).day === stockholmClock(now).day;
+}
 
 /** Sidan där förslaget granskas och publiceras. Länken i mailet går hit. */
 export const reviewPath = (p: Pick<InstagramPost, "id" | "token">) =>
@@ -66,7 +90,7 @@ async function sendPreview(post: InstagramPost, headline: string) {
       <p style="margin:16px 0 0;font-size:13px;color:#64748b">${post.images.length} bilder och slutbilden.</p>
       <pre style="margin:12px 0 0;padding:14px;background:#f1f5f9;border-radius:10px;white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.5">${escapeHtml(post.caption)}</pre>
       <p style="margin:20px 0 0"><a href="${escapeHtml(reviewUrl(post))}" style="display:inline-block;background:#157e6c;color:#fff;font-weight:600;padding:12px 20px;border-radius:10px;text-decoration:none">Granska och publicera</a></p>
-      <p style="margin:12px 0 0;font-size:13px;color:#64748b">Inget publiceras förrän du klickar Publicera på sidan. Där kan du också ändra texten eller välja en annan lägenhet.</p>
+      <p style="margin:12px 0 0;font-size:13px;color:#64748b">Gör du ingenting publiceras inlägget automatiskt i dag kl. ${AUTO_PUBLISH_HOUR}.00. På sidan kan du publicera direkt, ändra texten, välja en annan lägenhet eller stoppa dagens inlägg.</p>
     </div>
   </div>
 </body></html>`;
@@ -155,7 +179,62 @@ export async function proposeAnother(post: InstagramPost, listingId?: string): P
     data: { status: "rejected", decidedAt: new Date() },
   });
   if (count === 0) return null;
-  return createPost(chosen);
+  // Ett utbytt förslag behåller sin sort: dagens förslag publiceras fortfarande
+  // automatiskt i kväll, ett framtaget för hand gör det inte.
+  return createPost(chosen, post.manual);
+}
+
+/** Stoppar förslaget utan att ta fram ett nytt: i dag blir det inget inlägg. */
+export async function skipPost(post: InstagramPost): Promise<boolean> {
+  const { count } = await prisma.instagramPost.updateMany({
+    where: { id: post.id, status: { in: ["pending", "failed"] } },
+    data: { status: "rejected", decidedAt: new Date() },
+  });
+  return count > 0;
+}
+
+/**
+ * Publicerar dagens förslag om klockan passerat `AUTO_PUBLISH_HOUR` och ingen tagit
+ * ställning till det. Anropas var 30:e minut av GitHub-jobbet och en gång om
+ * dagen av Vercels cron; dessförinnan görs ingenting, inte ens en
+ * databasfråga. Förslag framtagna för hand publiceras aldrig av sig själva.
+ */
+export async function autoPublishDue(now = new Date()) {
+  if (stockholmClock(now).hour < AUTO_PUBLISH_HOUR) return { status: "early" as const };
+  const since = new Date(now.getTime() - 24 * 3_600_000);
+  const posts = await prisma.instagramPost.findMany({
+    where: { status: "pending", manual: false, createdAt: { gte: since } },
+    orderBy: { createdAt: "desc" },
+  });
+  const post = posts.find((p) => autoPublishesToday(p, now));
+  if (!post) return { status: "nothing" as const };
+
+  const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
+  const headline = listing ? headlineOf(listing) : post.listingId;
+  try {
+    const done = await publishPost(post, post.caption);
+    await sendOwnerNotice(`Publicerat på Instagram: ${headline}`, [
+      `Dagens förslag publicerades automatiskt kl. ${AUTO_PUBLISH_HOUR}.`,
+      done.permalink ?? "",
+    ]);
+    return { status: "published" as const, postId: post.id, permalink: done.permalink };
+  } catch (err) {
+    // Ett anrop till kan ha hunnit före (GitHub och Vercel samtidigt). Då är det
+    // inget fel, och ingen ska larmas.
+    const now2 = await prisma.instagramPost.findUnique({ where: { id: post.id }, select: { status: true } });
+    if (now2?.status === "publishing" || now2?.status === "published") return { status: "busy" as const };
+    const message = (err as Error).message;
+    // Felet ska bara mailas en gång. Har publiceringen inte ens börjat (annonsen
+    // borttagen) står förslaget kvar som väntande och hade annars prövats igen
+    // varje halvtimme.
+    await prisma.instagramPost.updateMany({ where: { id: post.id, status: "pending" }, data: { status: "failed", error: message.slice(0, 500) } });
+    await sendOwnerNotice(`Instagram: publiceringen misslyckades`, [
+      `Dagens förslag (${headline}) kunde inte publiceras automatiskt.`,
+      message,
+      `Försök igen eller välj en annan lägenhet: ${reviewUrl(post)}`,
+    ]);
+    return { status: "failed" as const, postId: post.id, error: message };
+  }
 }
 
 /**

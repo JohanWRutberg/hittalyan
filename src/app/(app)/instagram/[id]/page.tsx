@@ -5,7 +5,7 @@ import { formatKr, formatNumber } from "@/lib/format";
 import { listingPath } from "@/lib/listing-page";
 import { REGION_NAME, type Region } from "@/lib/instagram/areas";
 import { headlineOf } from "@/lib/instagram/caption";
-import { alternatives, tokenMatches } from "@/lib/instagram/posts";
+import { AUTO_PUBLISH_HOUR, alternatives, autoPublishesToday, tokenMatches } from "@/lib/instagram/posts";
 import { PublishForm, SwapButton } from "@/components/instagram-review";
 
 /**
@@ -25,7 +25,7 @@ const STATUS: Record<string, string> = {
   pending: "Väntar på ditt beslut",
   publishing: "Publiceras just nu",
   published: "Publicerat",
-  rejected: "Bortvalt",
+  rejected: "Stoppat eller bytt mot ett annat",
   expired: "Gick ut – ett nyare förslag har ersatt det",
   failed: "Publiceringen misslyckades",
 };
@@ -54,6 +54,11 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
           </a>
         )}
         {!listing?.active && <p className="text-sm text-warn">Annonsen är inte längre aktiv hos förmedlingen.</p>}
+        {autoPublishesToday(post) && (
+          <p className="text-sm text-muted">
+            Publiceras automatiskt i dag kl. {AUTO_PUBLISH_HOUR}.00 om du inte gör något.
+          </p>
+        )}
       </header>
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">

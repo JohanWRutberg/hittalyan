@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import { ExternalLink, Send, Shuffle } from "lucide-react";
+import { Ban, ExternalLink, Send, Shuffle } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
-import { publishAction, swapAction } from "@/app/(app)/instagram/[id]/actions";
+import { publishAction, skipAction, swapAction } from "@/app/(app)/instagram/[id]/actions";
 
 /** Texten går att ändra innan den publiceras. Publiceringen tar 10–30 sekunder. */
 export function PublishForm({ id, token, caption }: { id: string; token: string; caption: string }) {
@@ -36,9 +36,32 @@ export function PublishForm({ id, token, caption }: { id: string; token: string;
           <Send className="size-4" /> {pending ? "Publicerar …" : "Publicera på Instagram"}
         </button>
         <SwapButton id={id} token={token} label="Föreslå en annan" />
+        <SkipButton id={id} token={token} />
       </div>
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}
     </form>
+  );
+}
+
+/** Stoppar förslaget utan att ta fram ett nytt. */
+function SkipButton({ id, token }: { id: string; token: string }) {
+  const [pending, start] = useTransition();
+  usePageLoading(pending, "Stoppar inlägget");
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className="btn-ghost text-muted"
+      onClick={() => {
+        if (!confirm("Stoppa dagens inlägg? Lägenheten föreslås inte igen.")) return;
+        const form = new FormData();
+        form.set("id", id);
+        form.set("t", token);
+        start(() => skipAction(form));
+      }}
+    >
+      <Ban className="size-4" /> Publicera inte i dag
+    </button>
   );
 }
 

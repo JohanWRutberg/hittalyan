@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { proposeDailyPost } from "@/lib/instagram/posts";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function authorized(req: NextRequest) {
   const secret = process.env.CRON_SECRET;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Cookie } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -17,6 +17,26 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
   // nollställer det och öppnar bannern igen, även i en annan flik.
   const consent = useSyncExternalStore(subscribeConsent, readConsent, consentServerSnapshot);
   const open = enabled && consent == null;
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Rutan ligger fast över sidans nederkant och täckte "Skapa konto" på en vanlig
+  // laptopskärm, utan att sidan gick att scrolla förbi den – man var tvungen att
+  // svara för att kunna registrera sig. Så länge den visas får sidan lika mycket
+  // utrymme nedtill som rutan är hög, så att allt går att scrolla fram.
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    const reserve = () => {
+      document.body.style.paddingBottom = `${el.offsetHeight}px`;
+    };
+    reserve();
+    const observer = new ResizeObserver(reserve);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      document.body.style.paddingBottom = "";
+    };
+  }, [open]);
 
   if (!enabled) return null;
 
@@ -24,6 +44,7 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={ref}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}

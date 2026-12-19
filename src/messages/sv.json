@@ -964,6 +964,10 @@
       "liability": {
         "title": "Ansvar",
         "body": "Tjänsten tillhandahålls i befintligt skick. Vi ansvarar inte för bostäder du missat, för beslut du fattat utifrån uppgifter här, eller för skada som uppstått av att tjänsten varit otillgänglig eller visat något felaktigt."
+      },
+      "cookies": {
+        "title": "Cookies och Google Analytics",
+        "body": "Några cookies sätts alltid, eftersom tjänsten inte fungerar utan dem: inloggningen (så länge du är inloggad), valt språk och vald bostadskö (ett år) samt din senaste sökning per kö (90 dagar). De kräver inget samtycke.\n\nSäger du ja i cookierutan använder vi också Google Analytics för att se hur sajten används: vilka sidor som besöks, hur besökarna hittar hit och vilken typ av enhet och webbläsare de använder. Google sätter då två cookies, _ga och _ga_ följt av ett id, som lever i upp till två år. De gör att en återkommande webbläsare känns igen, men inte vem du är. Vi skickar inte ditt namn, din e-postadress eller dina sökningar till Google, och uppgifterna används inte till annonser.\n\nGoogle Ireland Limited behandlar uppgifterna åt oss. De kan föras över till Google LLC i USA, som omfattas av EU:s och USA:s ramverk för dataskydd (EU-U.S. Data Privacy Framework). I Google Analytics sparas uppgifterna i 14 månader.\n\nSäger du nej laddas Google Analytics inte alls, och allt fungerar som vanligt. Du kan ändra dig när som helst under Cookieinställningar längst ned på sidan. Tar du tillbaka ett ja tas Googles cookies bort direkt."
       }
     }
   },

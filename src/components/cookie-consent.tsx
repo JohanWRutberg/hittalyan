@@ -40,7 +40,7 @@ export function CookieConsent({ enabled }: { enabled: boolean }) {
               <p className="font-semibold">{t("title")}</p>
               <p className="mt-0.5 text-muted">
                 {t("lead")}{" "}
-                <Link href="/ansvarsfriskrivning" className="font-medium text-accent hover:underline">
+                <Link href="/ansvarsfriskrivning#cookies" className="font-medium text-accent hover:underline">
                   {t("readMore")}
                 </Link>
               </p>

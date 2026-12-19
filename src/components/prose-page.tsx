@@ -7,7 +7,7 @@ export function ProsePage({
 }: {
   title: string;
   lead: string;
-  sections: { title: string; body: string }[];
+  sections: { id?: string; title: string; body: string }[];
   footnote?: string;
 }) {
   return (
@@ -18,7 +18,7 @@ export function ProsePage({
       </div>
       <div className="space-y-6">
         {sections.map((s) => (
-          <section key={s.title} className="card p-6">
+          <section key={s.title} id={s.id} className="card scroll-mt-24 p-6">
             <h2 className="text-lg font-semibold">{s.title}</h2>
             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">{s.body}</p>
           </section>

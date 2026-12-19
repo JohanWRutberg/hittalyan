@@ -45,12 +45,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <NextIntlClientProvider>
           {children}
           <CookieConsent enabled={!!gaId} />
-          {/* useSearchParams kräver en Suspense-gräns för att sidorna ska kunna renderas statiskt. */}
-          <Suspense fallback={null}>
-            <Analytics gaId={gaId} />
-          </Suspense>
+          <Analytics gaId={gaId} />
           {/* Laddningshuset vid sidbyten och allt annat som tar tid. Läser
-              useSearchParams och behöver därför också en egen Suspense-gräns. */}
+              useSearchParams och behöver därför en egen Suspense-gräns. */}
           <Suspense fallback={null}>
             <GlobalPageLoader />
           </Suspense>

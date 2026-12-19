@@ -673,7 +673,22 @@ ja, och samtyckesbannern visas bara när `NEXT_PUBLIC_GA_ID` är satt – finns 
 finns inget att samtycka till, och då ska ingen banner störa. Valet ligger i
 `localStorage` (inte en cookie: det behövs bara i webbläsaren) och läses med
 `useSyncExternalStore`, vilket också ger synk mellan flikar. Sidvisningar skickas manuellt
-eftersom App Router byter sida utan omladdning.
+eftersom App Router byter sida utan omladdning (`analytics.tsx`):
+
+- **gtag-kön läggs upp direkt vid ja**, före Googles skript. Sidvisningen skickades
+  förut innan skriptet fanns, och landningssidan räknades aldrig.
+- **En sidvisning per sökväg**, inte per frågesträng. Listan skriver in den sparade
+  sökningen med `replaceState`, och då räknades `/lagenheter` dubbelt.
+- **I GA ska "Sidändringar baserat på webbläsarhistorik" vara avslaget** (Förbättrad
+  mätning under dataströmmen). Annars räknar GA själv varje sidbyte en gång till.
+- Ett nej eller återkallat ja gäller direkt: `ga-disable-<id>` sätts och `_ga`-cookiesarna
+  tas bort. Allt som rör annonser är avslaget i Consent Mode – samtycket gäller statistik.
+- **Frågesträngen skickas inte till Google** (`cleanLocation()`), bara `utm_*` och `gclid`.
+  Den bär sökfilter, Stripes `session_id` och nyckeln i Instagram-granskningens länk.
+- `NEXT_PUBLIC_GA_ID` bakas in vid bygget. Efter att den satts i Vercel krävs en ny deploy.
+- **Ansvarsfriskrivningen beskriver allt ovan** (`disclaimer.sections.cookies`, som
+  bannerns "Läs mer" länkar till): vilka cookies, att sökningar inte skickas, Google som
+  mottagare och 14 månaders lagring. Ändras koden eller lagringstiden i GA ska texten följa med.
 
 ## Pollning
 

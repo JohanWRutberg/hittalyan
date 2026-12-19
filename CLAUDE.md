@@ -689,10 +689,19 @@ eftersom App Router byter sida utan omladdning (`analytics.tsx`):
   tas bort. Allt som rör annonser är avslaget i Consent Mode – samtycket gäller statistik.
 - **Frågesträngen skickas inte till Google** (`cleanLocation()`), bara `utm_*` och `gclid`.
   Den bär sökfilter, Stripes `session_id` och nyckeln i Instagram-granskningens länk.
+- **`sign_up` och `purchase`** skickas med `trackEvent()` (`src/lib/analytics.ts`), för att se
+  vilken kanal som ger konton och köp – antalet finns redan i databasen och Stripe. Händelser
+  före gtags start eller före svaret i rutan läggs i kö: tacket efter köp ritas före
+  `Analytics`, så dess effekt körs först. Köpet skickas en gång per flik, med kassans
+  sessions-id som `transaction_id`. Inga personuppgifter, bara plan och belopp.
+- **Inställningar i GA:s Tag Manager-vy måste publiceras** (Skicka → Publicera). Taggen är en
+  behållare: intern trafik, oönskade hänvisningar och liknande låg sparade men opublicerade,
+  och nådde aldrig sajten. Kontrollera med `curl` mot `gtag/js?id=<mät-id>` – domänerna
+  står där som reguljära uttryck (`checkout\.stripe\.com`).
 - `NEXT_PUBLIC_GA_ID` bakas in vid bygget. Efter att den satts i Vercel krävs en ny deploy.
 - **Ansvarsfriskrivningen beskriver allt ovan** (`disclaimer.sections.cookies`, som
   bannerns "Läs mer" länkar till): vilka cookies, att sökningar inte skickas, Google som
-  mottagare och 14 månaders lagring. Ändras koden eller lagringstiden i GA ska texten följa med.
+  mottagare, att konton och köp syns (plan och belopp, inte vem) och 14 månaders lagring. Ändras koden eller lagringstiden i GA ska texten följa med.
 
 ## Pollning
 

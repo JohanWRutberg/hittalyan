@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { signUp } from "@/lib/auth-client";
 import { FadeIn } from "@/components/motion";
 import { usePageLoading } from "@/lib/page-loading";
+import { trackEvent } from "@/lib/analytics";
 import { MarketPicker } from "@/components/market-picker";
 import type { Market } from "@/lib/markets";
 
@@ -47,6 +48,8 @@ export function RegisterForm({ initialMarket }: { initialMarket: Market }) {
       setError(error.code === "USER_ALREADY_EXISTS" ? t("register.errorExists") : (error.message ?? t("register.errorGeneric")));
       return;
     }
+    // Till Google Analytics om besökaren sagt ja: vilken kanal som ger konton.
+    trackEvent("sign_up", { method: "email" });
     setNavigating(true);
     router.push("/konto?ny=1");
     router.refresh();

@@ -8,6 +8,7 @@ import { ModalDialog } from "@/components/modal-dialog";
 import { formatDate, formatKr } from "@/lib/format";
 import type { CompletedPurchase } from "@/lib/stripe";
 import type { Locale } from "@/i18n/config";
+import { trackEvent } from "@/lib/analytics";
 
 /**
  * Tacket när användaren kommer tillbaka från Stripes kassa: vad som köptes,
@@ -17,12 +18,31 @@ import type { Locale } from "@/i18n/config";
  * När den stängs tas `status` och `session_id` bort ur adressen, så att den
  * inte dyker upp igen vid en omladdning eller när man går tillbaka i historiken.
  */
-export function PurchaseDialog({ purchase }: { purchase: CompletedPurchase }) {
+export function PurchaseDialog({ purchase, sessionId }: { purchase: CompletedPurchase; sessionId: string }) {
   const t = useTranslations("pro");
   const locale = useLocale() as Locale;
   const [open, setOpen] = useState(true);
   const titleId = useId();
   const features = t.raw("features.pro") as string[];
+
+  // Köpet till Google Analytics, en gång per köp och flik: tacket visas igen om
+  // sidan laddas om innan rutan stängts. Kassans sessions-id är transaktions-id,
+  // så att GA dessutom kan slå ihop dubbletter.
+  useEffect(() => {
+    const key = `hl_ga_purchase_${sessionId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* blockerad lagring: skicka ändå, GA slår ihop på transaktions-id */
+    }
+    trackEvent("purchase", {
+      transaction_id: sessionId,
+      value: purchase.amount,
+      currency: "SEK",
+      items: [{ item_id: purchase.priceKey, item_name: `Pro ${purchase.priceKey}`, price: purchase.amount, quantity: 1 }],
+    });
+  }, [sessionId, purchase.amount, purchase.priceKey]);
 
   const detail = purchase.firstChargeAt
     ? t("welcome.deferred", { date: formatDate(purchase.firstChargeAt, locale) })

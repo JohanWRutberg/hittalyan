@@ -57,7 +57,7 @@ export default async function ProPage({ searchParams }: PageProps<"/pro">) {
         <p className="mt-1 text-sm text-muted">{t("lead")}</p>
       </div>
 
-      {purchase && <PurchaseDialog purchase={purchase} />}
+      {purchase && typeof sp.session_id === "string" && <PurchaseDialog purchase={purchase} sessionId={sp.session_id} />}
       {statusKey && (
         <FadeIn className={`rounded-2xl border px-4 py-3 text-sm ${STATUS_CLS[statusKey]}`}>
           <ClearStatusParam />

@@ -4,6 +4,7 @@ import Script from "next/script";
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { consentServerSnapshot, readConsent, subscribeConsent } from "@/lib/consent";
+import { dropPendingEvents, flushPendingEvents } from "@/lib/analytics";
 
 type Gtag = (...args: unknown[]) => void;
 
@@ -108,25 +109,32 @@ export function Analytics({ gaId }: { gaId?: string }) {
   useEffect(() => {
     if (!gaId || !granted) return;
     // Första gången skickar config sidvisningen (se initGtag).
-    if (!window.gtag) return initGtag(gaId);
-    const gtag = window.gtag;
-    setDisabled(gaId, false);
-    gtag("consent", "update", { analytics_storage: "granted" });
-    const location = currentLocation();
-    gtag("set", location);
-    gtag("event", "page_view", location);
+    if (!window.gtag) {
+      initGtag(gaId);
+    } else {
+      const gtag = window.gtag;
+      setDisabled(gaId, false);
+      gtag("consent", "update", { analytics_storage: "granted" });
+      const location = currentLocation();
+      gtag("set", location);
+      gtag("event", "page_view", location);
+    }
+    // sign_up och purchase som kom innan gtag fanns eller innan svaret i rutan.
+    flushPendingEvents();
   }, [gaId, granted, pathname]);
 
   // Ett nej, eller ett ja som tas tillbaka under Cookieinställningar, ska gälla
   // direkt och inte först vid nästa omladdning: gtag.js finns redan i sidan.
   useEffect(() => {
     if (!gaId || granted) return;
+    // Bara ett nej kastar kön; utan svar kan det fortfarande bli ett ja.
+    if (consent === "denied") dropPendingEvents();
     if (window.gtag) {
       window.gtag("consent", "update", { analytics_storage: "denied" });
       setDisabled(gaId, true);
     }
     removeGaCookies();
-  }, [gaId, granted]);
+  }, [gaId, granted, consent]);
 
   if (!gaId || !granted) return null;
 

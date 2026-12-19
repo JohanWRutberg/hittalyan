@@ -19,9 +19,14 @@ declare global {
  * `dataLayer` och tas om hand när gtag.js laddats. Förut skickades sidvisningen
  * innan skriptet fanns, och då försvann alltid den första – landningssidan
  * räknades aldrig, varken vid ett nytt ja eller för återkommande besökare.
+ *
+ * Första sidvisningen skickas av `config`, inte av oss. Taggen skickar den ändå:
+ * sedan Google gjorde om taggen till en Tag Manager-behållare struntar den i
+ * `send_page_view: false`, och med en egen sidvisning till räknades varje
+ * landningssida två gånger – den ena med hela frågesträngen. Därför får `config`
+ * den rensade adressen i stället.
  */
-function ensureGtag(gaId: string): Gtag {
-  if (window.gtag) return window.gtag;
+function initGtag(gaId: string) {
   window.dataLayer = window.dataLayer || [];
   // gtag.js kräver själva arguments-objektet, inte en vanlig array.
   window.gtag = function gtag() {
@@ -29,6 +34,7 @@ function ensureGtag(gaId: string): Gtag {
     window.dataLayer!.push(arguments);
   };
   const gtag = window.gtag;
+  const location = currentLocation();
   // Samtycket gäller statistik, inget annat: allt som rör annonser är avslaget.
   gtag("consent", "default", {
     analytics_storage: "granted",
@@ -36,11 +42,11 @@ function ensureGtag(gaId: string): Gtag {
     ad_user_data: "denied",
     ad_personalization: "denied",
   });
+  // "set" gäller även GA:s egna händelser (scroll, utgående klick), som
+  // annars läser adressen med frågesträng ur document.location.
+  gtag("set", location);
   gtag("js", new Date());
-  // Sidvisningar skickas från komponenten i stället, så att de följer med vid
-  // navigering utan omladdning.
-  gtag("config", gaId, { send_page_view: false });
-  return gtag;
+  gtag("config", gaId, location);
 }
 
 /**
@@ -57,6 +63,10 @@ function cleanLocation(): string {
   }
   url.hash = "";
   return url.toString();
+}
+
+function currentLocation() {
+  return { page_location: cleanLocation(), page_title: document.title };
 }
 
 /** Googles egen avstängning: gtag skickar ingenting medan flaggan är satt. */
@@ -97,12 +107,12 @@ export function Analytics({ gaId }: { gaId?: string }) {
   // sökningen med replaceState, och då räknades /lagenheter två gånger.
   useEffect(() => {
     if (!gaId || !granted) return;
-    const gtag = ensureGtag(gaId);
+    // Första gången skickar config sidvisningen (se initGtag).
+    if (!window.gtag) return initGtag(gaId);
+    const gtag = window.gtag;
     setDisabled(gaId, false);
     gtag("consent", "update", { analytics_storage: "granted" });
-    // "set" gäller även GA:s egna händelser (scroll, utgående klick), som
-    // annars läser adressen med frågesträng ur document.location.
-    const location = { page_location: cleanLocation(), page_title: document.title };
+    const location = currentLocation();
     gtag("set", location);
     gtag("event", "page_view", location);
   }, [gaId, granted, pathname]);

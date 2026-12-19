@@ -677,6 +677,10 @@ eftersom App Router byter sida utan omladdning (`analytics.tsx`):
 
 - **gtag-kön läggs upp direkt vid ja**, före Googles skript. Sidvisningen skickades
   förut innan skriptet fanns, och landningssidan räknades aldrig.
+- **Första sidvisningen skickas av `config`**, med rensad adress; komponenten skickar
+  bara vid sidbyten därefter. Taggen är en Tag Manager-behållare och struntar i
+  `send_page_view: false` – med en egen sidvisning till räknades varje landningssida
+  dubbelt, den ena med hela frågesträngen.
 - **En sidvisning per sökväg**, inte per frågesträng. Listan skriver in den sparade
   sökningen med `replaceState`, och då räknades `/lagenheter` dubbelt.
 - **I GA ska "Sidändringar baserat på webbläsarhistorik" vara avslaget** (Förbättrad

@@ -21,7 +21,10 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/instagram/b
   try {
     const jpeg = await renderPhoto(await fetchImage(source));
     return new Response(new Uint8Array(jpeg), {
-      headers: { "Content-Type": SLIDE_TYPE, "Cache-Control": "public, max-age=86400, immutable" },
+      // s-maxage låter Vercels CDN spara bilden, inte bara webbläsaren. Då behöver
+      // Instagram, som hämtar alla bilder på en gång, inte vänta på att varje foto
+      // hämtas och renderas om, och kontrollen före publiceringen värmer upp dem.
+      headers: { "Content-Type": SLIDE_TYPE, "Cache-Control": "public, max-age=86400, s-maxage=86400, immutable" },
     });
   } catch (err) {
     console.error("[instagram] bild:", (err as Error).message);

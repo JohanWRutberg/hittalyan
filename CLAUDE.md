@@ -652,6 +652,13 @@ en slutbild. Koden ligger i `src/lib/instagram/`.
   så det går inte att publicera från localhost. Routen tar bara bilder som står på ett
   inlägg, aldrig en adress utifrån. Slutbilden `public/instagram/slutbild.jpg` ritas av
   `node scripts/instagram/slutbild.mjs` – kör om skriptet i stället för att redigera den.
+- **Bilderna kontrolleras före publiceringen** (`checkImages()` i `graph.ts`): vi hämtar
+  varje bild själva först. Kan Instagram inte hämta en bild svarar den bara "Det gick
+  inte att skapa objektet" utan att säga vilken. Routen har `s-maxage`, så kontrollen
+  värmer dessutom Vercels CDN och Instagram slipper vänta på att varje foto renderas.
+- **Metas fel visas i sin helhet** (`describeGraphError()`): steg, kod/underkod, teknisk
+  text och `fbtrace_id`. Användartexten är densamma för många olika fel och säger
+  ingenting på egen hand.
 - **Bilderna är förmedlingens och hyresvärdens.** Ägaren har valt att visa dem ändå,
   med källan angiven i texten. Kommer en anmälan om upphovsrätt, ta bort inlägget.
 - **API:t:** `INSTAGRAM_ACCESS_TOKEN` är en systemanvändarnyckel från Meta-appen

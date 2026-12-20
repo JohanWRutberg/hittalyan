@@ -19,7 +19,35 @@ export function instagramConfig() {
   return token && userId ? { token, userId } : null;
 }
 
-async function call<T>(method: "GET" | "POST", path: string, params: Record<string, string> = {}): Promise<T> {
+/** Metas felobjekt. Bara `error_user_msg` visades förut, och den säger sällan varför. */
+interface GraphErrorBody {
+  message?: string;
+  code?: number;
+  error_subcode?: number;
+  error_user_title?: string;
+  error_user_msg?: string;
+  is_transient?: boolean;
+  fbtrace_id?: string;
+}
+
+/**
+ * Gör Metas fel läsbart. Användartexten ("Det gick inte att skapa objektet")
+ * är densamma för många olika fel; koden, underkoden och den tekniska texten
+ * säger vad som faktiskt hände, och `fbtrace_id` är vad Metas support frågar efter.
+ */
+export function describeGraphError(status: number, step: string, e: GraphErrorBody | undefined): string {
+  const said = e?.error_user_msg ?? e?.message ?? "okänt fel";
+  const details = [
+    e?.error_user_title && e.error_user_title !== said ? e.error_user_title : null,
+    e?.message && e.message !== said ? e.message : null,
+    e?.code != null ? `kod ${e.code}${e.error_subcode != null ? `/${e.error_subcode}` : ""}` : null,
+    e?.is_transient ? "tillfälligt enligt Meta" : null,
+    e?.fbtrace_id ? `fbtrace ${e.fbtrace_id}` : null,
+  ].filter(Boolean);
+  return `Instagram svarade ${status} (${step}): ${said}${details.length ? ` [${details.join(" · ")}]` : ""}`;
+}
+
+async function call<T>(method: "GET" | "POST", path: string, params: Record<string, string> = {}, step = path): Promise<T> {
   const config = instagramConfig();
   if (!config) throw new Error("INSTAGRAM_ACCESS_TOKEN eller INSTAGRAM_USER_ID saknas");
   const body = new URLSearchParams(params);
@@ -30,12 +58,43 @@ async function call<T>(method: "GET" | "POST", path: string, params: Record<stri
     body: method === "POST" ? body : undefined,
     signal: AbortSignal.timeout(20_000),
   });
-  const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; error_user_msg?: string } };
+  const json = (await res.json().catch(() => ({}))) as T & { error?: GraphErrorBody };
   if (!res.ok || json.error) {
-    const e = json.error;
-    throw new Error(`Instagram svarade ${res.status}: ${e?.error_user_msg ?? e?.message ?? "okänt fel"}`);
+    const message = describeGraphError(res.status, step, json.error);
+    console.error("[instagram]", message);
+    throw new Error(message);
   }
   return json;
+}
+
+/**
+ * Hämtar varje bild själv innan Instagram får adresserna. Instagram hämtar dem
+ * vid publiceringen, och kan den inte det svarar den bara "Det gick inte att
+ * skapa objektet" – utan att säga vilken bild det gällde. Här får vi veta det.
+ *
+ * Bildrouten cachas på Vercels CDN, så hämtningen värmer dessutom upp bilderna:
+ * Instagram får dem direkt i stället för att vänta på att varje foto renderas.
+ */
+async function checkImages(imageUrls: string[]) {
+  const problems = await Promise.all(
+    imageUrls.map(async (url, i) => {
+      const which = `Bild ${i + 1} av ${imageUrls.length}`;
+      try {
+        const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+        const type = res.headers.get("content-type") ?? "";
+        await res.arrayBuffer().catch(() => undefined);
+        if (!res.ok) return `${which} svarade ${res.status}`;
+        if (!type.startsWith("image/jpeg")) return `${which} är ${type || "okänd typ"}, inte JPEG`;
+        return null;
+      } catch (err) {
+        return `${which} gick inte att hämta (${(err as Error).name === "TimeoutError" ? "tog över 15 s" : (err as Error).message})`;
+      }
+    }),
+  );
+  const failed = problems.filter(Boolean);
+  if (failed.length) {
+    throw new Error(`Instagram hade inte kunnat hämta bilderna. ${failed.join(" · ")}. Välj en annan lägenhet eller försök igen.`);
+  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,9 +102,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Väntar tills Instagram hämtat och godkänt en behållare. */
 async function waitUntilReady(containerId: string, deadline: number) {
   for (;;) {
-    const { status_code, status } = await call<{ status_code?: string; status?: string }>("GET", containerId, {
-      fields: "status_code,status",
-    });
+    const { status_code, status } = await call<{ status_code?: string; status?: string }>(
+      "GET",
+      containerId,
+      { fields: "status_code,status" },
+      "statuskollen",
+    );
     if (status_code === "FINISHED") return;
     if (status_code === "ERROR" || status_code === "EXPIRED") {
       throw new Error(`Instagram kunde inte ta emot bilden (${status_code}${status ? `: ${status}` : ""})`);
@@ -64,23 +126,30 @@ export async function publishCarousel(imageUrls: string[], caption: string, budg
   if (!config) throw new Error("INSTAGRAM_ACCESS_TOKEN eller INSTAGRAM_USER_ID saknas");
   if (imageUrls.length < 2 || imageUrls.length > 10) throw new Error(`En karusell tar 2–10 bilder, inte ${imageUrls.length}`);
   const deadline = Date.now() + budgetMs;
+  await checkImages(imageUrls);
 
   // Bildernas behållare görs samtidigt; ordningen bestäms av listan i karusellen.
   const children = await Promise.all(
-    imageUrls.map((image_url) =>
-      call<{ id: string }>("POST", `${config.userId}/media`, { image_url, is_carousel_item: "true" }).then((r) => r.id),
+    imageUrls.map((image_url, i) =>
+      call<{ id: string }>(
+        "POST",
+        `${config.userId}/media`,
+        { image_url, is_carousel_item: "true" },
+        `bild ${i + 1} av ${imageUrls.length}`,
+      ).then((r) => r.id),
     ),
   );
   await Promise.all(children.map((id) => waitUntilReady(id, deadline)));
 
-  const carousel = await call<{ id: string }>("POST", `${config.userId}/media`, {
-    media_type: "CAROUSEL",
-    children: children.join(","),
-    caption,
-  });
+  const carousel = await call<{ id: string }>(
+    "POST",
+    `${config.userId}/media`,
+    { media_type: "CAROUSEL", children: children.join(","), caption },
+    "karusellen",
+  );
   await waitUntilReady(carousel.id, deadline);
 
-  const published = await call<{ id: string }>("POST", `${config.userId}/media_publish`, { creation_id: carousel.id });
+  const published = await call<{ id: string }>("POST", `${config.userId}/media_publish`, { creation_id: carousel.id }, "publiceringen");
   const { permalink } = await call<{ permalink?: string }>("GET", published.id, { fields: "permalink" });
   return { mediaId: published.id, permalink: permalink ?? null };
 }

@@ -65,6 +65,12 @@ export const formatStamp = (d: Date | string | null | undefined, locale: Locale 
       }).format(toDate(d))
     : "–";
 
+/** Klockslag i svensk tid, t.ex. "18:00". Fast tidszon av samma skäl som `formatStamp()`. */
+export const formatClock = (d: Date | string | null | undefined, locale: Locale = "sv") =>
+  d
+    ? new Intl.DateTimeFormat(intlTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" }).format(toDate(d))
+    : "–";
+
 /** Antal år och dagar sedan ett datum, t.ex. { years: 4, days: 112, totalDays: 1573 } */
 export function queueTime(registeredAt: Date, now = new Date()) {
   const msPerDay = 86_400_000;

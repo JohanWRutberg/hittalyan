@@ -23,7 +23,7 @@ export const maxDuration = 60;
 export const metadata: Metadata = { title: "Instagram", robots: { index: false, follow: false } };
 
 const STATUS: Record<string, string> = {
-  pending: "Väntar",
+  pending: "Väntar på beslut",
   publishing: "Publiceras just nu",
   published: "Publicerat",
   rejected: "Stoppat",
@@ -57,7 +57,9 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
       <header className="space-y-1">
         <p className="text-sm text-muted">
           Instagram · {label}
-          {post.slotAt ? ` · ${slotWhen(post.slotAt)}` : ""} · {STATUS[post.status] ?? post.status}
+          {post.slotAt ? ` · ${slotWhen(post.slotAt)}` : ""} ·{" "}
+          {/* En plats i schemat har redan ett val och går ut av sig själv. */}
+          {post.status === "pending" && post.slotAt ? "Schemalagd" : (STATUS[post.status] ?? post.status)}
         </p>
         <h1 className="text-2xl font-bold">{listing ? headlineOf(listing) : post.listingId}</h1>
         {listing && (

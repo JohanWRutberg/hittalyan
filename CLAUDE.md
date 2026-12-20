@@ -645,6 +645,10 @@ Koden ligger i `src/lib/instagram/`.
   (`LATE_PUBLISH_MS`) går ut i stället för att publiceras mitt i natten; en som
   misslyckats går att pröva igen i ett dygn. Ägaren får ett mail efteråt, med länken
   eller med felet.
+- **En plats i schemat väntar inte på något beslut** – den har redan ett val och går ut
+  av sig själv. Adminportalen visar den därför som "Publiceras 18:00" med länken
+  "Ändra", inte "Väntar på beslut". Det gör bara förslag som tagits fram för hand.
+  Klockslagen visas i svensk tid (`formatStamp()`, `formatClock()`); servern kör i UTC.
 - **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden – hela
   kranskommuner och Skåne, men i Stockholm, Göteborg, Uppsala, Malmö och Helsingborg
   bara namngivna stadsdelar – och har dessutom en spärrlista per kommun med Polisens

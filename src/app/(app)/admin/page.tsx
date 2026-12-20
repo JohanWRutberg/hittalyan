@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
-import { dayAgo, formatDate, formatDateTime } from "@/lib/format";
+import { dayAgo, formatClock, formatDate, formatDateTime, formatStamp } from "@/lib/format";
 import { InstagramPropose, RunPollButton, UserActions } from "@/components/admin-client";
 import { FadeIn } from "@/components/motion";
 import { describePlan, planState } from "@/lib/plan";
@@ -128,27 +128,42 @@ export default async function AdminPage() {
               const headline = p.caption.split("\n")[0].replace(/^\p{Extended_Pictographic}\s*/u, "");
               const open = p.status === "pending" || p.status === "failed" || p.status === "publishing";
               const known = ["pending", "publishing", "published", "expired", "failed"].includes(p.status);
+              // En plats i schemat har redan ett val (alternativ 1 eller ägarens) och går ut
+              // av sig själv – den väntar inte på något beslut. Det gör bara förslag som
+              // tagits fram för hand.
+              const scheduled = p.status === "pending" && p.slotAt != null;
               return (
-                <li key={p.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 ${p.status === "failed" ? "bg-danger-soft/50" : ""}`}>
-                  <span className="w-44 shrink-0 text-muted">
-                    {MARKET_LABEL[p.market as Market] ?? p.market} · {formatDateTime(p.slotAt ?? p.createdAt, locale)}
-                  </span>
-                  <span className="min-w-0 flex-1 font-medium">{headline}</span>
-                  <span
-                    className={`chip ${p.status === "pending" ? "border-warn-line bg-warn-soft text-warn" : p.status === "failed" ? "border-danger-line bg-danger-soft text-danger" : p.status === "published" ? "border-accent-line bg-accent-soft text-accent" : ""}`}
-                    title={p.error ?? undefined}
-                  >
-                    {known ? t(`instagram.status.${p.status}` as "instagram.status.pending") : p.status}
-                  </span>
-                  {open ? (
-                    <a href={reviewPath(p)} className="font-semibold text-accent hover:underline">
-                      {t("instagram.review")}
-                    </a>
-                  ) : p.permalink ? (
-                    <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                      {t("instagram.open")}
-                    </a>
-                  ) : null}
+                <li
+                  key={p.id}
+                  className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3 ${p.status === "failed" ? "bg-danger-soft/50" : ""}`}
+                >
+                  <div className="min-w-0 flex-1 basis-60">
+                    <p className="text-muted">
+                      {MARKET_LABEL[p.market as Market] ?? p.market} · {formatStamp(p.slotAt ?? p.createdAt, locale)}
+                    </p>
+                    <p className="font-medium">{headline}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span
+                      className={`chip ${scheduled ? "border-accent-line text-accent" : p.status === "pending" ? "border-warn-line bg-warn-soft text-warn" : p.status === "failed" ? "border-danger-line bg-danger-soft text-danger" : p.status === "published" ? "border-accent-line bg-accent-soft text-accent" : ""}`}
+                      title={p.error ?? undefined}
+                    >
+                      {scheduled
+                        ? t("instagram.status.scheduled", { time: formatClock(p.slotAt, locale) })
+                        : known
+                          ? t(`instagram.status.${p.status}` as "instagram.status.pending")
+                          : p.status}
+                    </span>
+                    {open ? (
+                      <a href={reviewPath(p)} className="font-semibold text-accent hover:underline">
+                        {scheduled ? t("instagram.change") : t("instagram.review")}
+                      </a>
+                    ) : p.permalink ? (
+                      <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                        {t("instagram.open")}
+                      </a>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

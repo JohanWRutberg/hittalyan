@@ -1,8 +1,9 @@
 /**
  * Klipper ihop reklamfilmerna ur klippen som record.mjs spelat in: huvudfilmen
- * på 30 sekunder, kortversionen på 15 och bumpern på 6.
+ * på 30 sekunder, kortversionen på 15, bumpern på 6 och i ljust läge sökfilmen på
+ * 30 och bevakningsfilmen på 15.
  *
- *   node scripts/promo/edit.mjs                 alla tre
+ *   node scripts/promo/edit.mjs                 alla filmer
  *   node scripts/promo/edit.mjs bumper-6s       bara en
  *
  * Filmerna hamnar i ~/Movies/hittalyan-reklamfilm/<namn>.mp4: 1080×1920,
@@ -126,6 +127,42 @@ const FILMS = {
       { clip: 1, at: 0.3, until: 4.5, top: 100, wide: true, html: "Alla träffar, <em>på kartan och i listan.</em>" },
       { clip: 3, at: 0.2, until: 5.6, top: 100, wide: true, html: "Bilder, hyra och yta – <em>på ett ställe.</em>" },
       { clip: 3, at: 6.2, until: 9.8, top: 100, wide: true, html: "Se din chans – <em>innan du söker.</em>" },
+    ],
+  },
+
+  /**
+   * Bevakningsfilmen, i ljust läge: listan, en sökning som sparas som bevakning,
+   * listan med bevakningar och notisen när en lägenhet dyker upp. Klippen spelas
+   * in med `PROMO_THEME=light node scripts/promo/record.mjs 4 7 8`.
+   *
+   * Texterna säger vad sajten gör, inte att den är bättre än någon annan: det
+   * hade krävt att vi visste vad varje förmedling erbjuder.
+   */
+  "bevakning-15s": {
+    theme: "light",
+    clips: [
+      // Kartan zoomar in och listan scrollar – slutar före korten utan bilder.
+      { src: "scen4-listan-ljus", from: 0.4, to: 6.4, speed: 2.5 },
+      // Namnet skrivs, formuläret scrollar och Skapa bevakning trycks.
+      { src: "scen7-bevaka-ljus", from: 2.45, to: 7.45, speed: 2 },
+      // Listan med bevakningar: mail och push på.
+      { src: "scen7-bevaka-ljus", from: 7.6, to: 9.6 },
+      // Notisen glider in och trycks. Slutar före annonssidans laddningsskelett.
+      { src: "scen8-notisen-ljus", from: 1.0, to: 4.7 },
+      // Annonssidan när chansen räknats om mot färska kötider.
+      { src: "scen8-notisen-ljus", from: 6.0, to: 7.5 },
+      { src: "slutskylt", from: 0, to: 2.9 },
+    ],
+    captions: [
+      {
+        // Två rader, så att rutan täcker raden under rubriken ("0 nya senaste dygnet",
+        // inspelningens datum) ända tills listan scrollar.
+        clip: 0, at: 0.1, until: 2.3, top: 114, size: 32, wide: true,
+        pre: "Stockholm · Boplats Väst · Boplats Syd · Uppsala · HomeQ", html: "Alla köerna.<br><em>En lista.</em>",
+      },
+      { clip: 1, at: 0.1, until: 2.4, top: 100, wide: true, html: "Spara sökningen som <em>bevakning.</em>" },
+      { clip: 2, at: 0.1, until: 1.95, top: 118, size: 32, wide: true, html: "Vi letar åt dig,<br><em>dygnet runt.</em>" },
+      { clip: 3, at: 1.1, until: 3.5, top: 330, html: "Ny lägenhet? <em>Du får veta direkt.</em>" },
     ],
   },
 

@@ -3,6 +3,8 @@
  *
  *   node scripts/promo/record.mjs          alla scener
  *   node scripts/promo/record.mjs 3 5      bara scen 3 och 5
+ *   PROMO_THEME=light node scripts/promo/record.mjs 4 7 8
+ *                                          i ljust läge, som scen4-listan-ljus.mp4 osv.
  *
  * Förutsätter en lokal server på :3000, startad utan mail- och push-nycklar:
  *   RESEND_API_KEY= VAPID_PRIVATE_KEY= npx next start
@@ -42,12 +44,16 @@ const FILTER_QUERY = new URLSearchParams({
 const FEATURED = "stockholm:310793";
 const FEATURED_PATH = `/lagenheter/${encodeURIComponent(FEATURED)}`;
 
+/** Sajtens läge i inspelningen. Ljusa klipp får "-ljus" sist i namnet, så att de mörka finns kvar. */
+const THEME = process.env.PROMO_THEME === "light" ? "light" : "dark";
+const clip = (name) => (THEME === "light" ? `${name}-ljus` : name);
+
 const scenes = {
   /** Någon uppdaterar en suddig lista om och om igen. Ren grafik, ingen sajt. */
   async 1({ page }) {
     await page.goto(pathToFileURL(join(import.meta.dirname, "scen1.html")).href);
     await sleep(300);
-    await record(page, "scen1-uppdatera", async () => {
+    await record(page, clip("scen1-uppdatera"), async () => {
       for (let i = 0; i < 3; i++) {
         await page.evaluate(() => window.pull(1050));
         await sleep(120);
@@ -59,7 +65,7 @@ const scenes = {
   async 2({ page }) {
     await page.goto(`${BASE}/om-oss`);
     await settle(page, 800);
-    await record(page, "scen2-laddningshuset", async () => {
+    await record(page, clip("scen2-laddningshuset"), async () => {
       await page.evaluate(() => {
         const wrap = document.createElement("div");
         wrap.style.cssText = "position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:var(--color-canvas, #0d1218)";
@@ -89,7 +95,7 @@ const scenes = {
     const order = await probeAreas(page, map);
     await page.evaluate(() => window.scrollTo(0, 0));
     await sleep(500);
-    await record(page, "scen3-startsidan", async () => {
+    await record(page, clip("scen3-startsidan"), async () => {
       await sleep(900);
       const box = await map.boundingBox();
       const vp = page.viewportSize();
@@ -117,7 +123,7 @@ const scenes = {
       svg.scrollIntoView({ block: "center" });
     });
     await sleep(900);
-    await record(page, "scen3b-mosaiken", async () => {
+    await record(page, clip("scen3b-mosaiken"), async () => {
       await tapAreas(page, map, order, 700);
       await sleep(1500);
     });
@@ -128,7 +134,7 @@ const scenes = {
     await context.clearCookies({ name: "hl_search_stockholm" });
     await page.goto(`${BASE}/lagenheter`);
     await settle(page, 3500);
-    await record(page, "scen4-listan", async () => {
+    await record(page, clip("scen4-listan"), async () => {
       await sleep(700);
       await tap(page, page.getByRole("button", { name: "Zoom in" }), { after: 500 });
       await tap(page, page.getByRole("button", { name: "Zoom in" }), { after: 900 });
@@ -147,7 +153,7 @@ const scenes = {
     // Börja med filterraden i bild, utan att kartan försvinner helt.
     await page.evaluate(() => window.scrollTo(0, 420));
     await sleep(800);
-    await record(page, "scen5-filter", async () => {
+    await record(page, clip("scen5-filter"), async () => {
       await tap(page, page.getByText("Filter", { exact: true }).first(), { after: 700 });
       const form = page.locator("form").filter({ has: page.locator('input[name="kommuner"]') });
       await tap(page, form.getByRole("button", { name: "Alla kommuner" }), { after: 400 });
@@ -184,7 +190,7 @@ const scenes = {
     // Börja med bilden på kortet i bild, och scrolla ned så att chansen hamnar mitt på skärmen.
     await page.evaluate((y) => window.scrollTo(0, y), Math.max(box.y - vp.height * 0.55 - 240, 0));
     await sleep(900);
-    await record(page, "scen6-chansen", async () => {
+    await record(page, clip("scen6-chansen"), async () => {
       await sleep(1200);
       await swipe(page, 130, 1400);
       await sleep(2600);
@@ -197,7 +203,7 @@ const scenes = {
     await settle(page, 3500);
     await page.evaluate(() => window.scrollTo(0, 420));
     await sleep(800);
-    await record(page, "scen7-bevaka", async () => {
+    await record(page, clip("scen7-bevaka"), async () => {
       await tap(page, page.getByRole("link", { name: /Bevaka/ }).first(), { after: 300 });
       await page.waitForURL(/bevakningar\/ny/);
       await settle(page, 1200);
@@ -207,7 +213,8 @@ const scenes = {
       await sleep(400);
       await swipe(page, 900, 1600);
       await tap(page, page.getByRole("button", { name: /Skapa bevakning/ }), { after: 300 });
-      await settle(page, 2200);
+      // Listan med bevakningar, där den nya står med mail och push påslagna.
+      await settle(page, 3200);
     });
   },
   /**
@@ -226,7 +233,7 @@ const scenes = {
     await page.evaluate(() => window.scrollTo(0, 0));
     await sleep(600);
 
-    await record(page, "scen8-notisen", async () => {
+    await record(page, clip("scen8-notisen"), async () => {
       await sleep(500);
       await page.evaluate((push) => {
         const veil = document.createElement("div");
@@ -235,18 +242,22 @@ const scenes = {
         const banner = document.createElement("a");
         banner.id = "promo-banner";
         banner.href = push.path;
+        // I ljust läge en ljus notis mot den mörka slöjan, annars en mörk.
+        const light = push.theme === "light";
         banner.style.cssText =
           "position:fixed;left:8px;right:8px;top:12px;z-index:2147483646;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;" +
-          "border-radius:22px;background:rgba(36,44,54,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 14px 44px rgba(0,0,0,.55);" +
-          "color:#fff;text-decoration:none;font-family:inherit;transform:translateY(-150%);transition:transform .6s cubic-bezier(.2,.9,.25,1.08)";
+          (light
+            ? "border-radius:22px;background:rgba(250,252,253,.97);border:1px solid rgba(15,23,42,.08);box-shadow:0 14px 44px rgba(0,0,0,.35);color:#0f172a;"
+            : "border-radius:22px;background:rgba(36,44,54,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 14px 44px rgba(0,0,0,.55);color:#fff;") +
+          "text-decoration:none;font-family:inherit;transform:translateY(-150%);transition:transform .6s cubic-bezier(.2,.9,.25,1.08)";
         banner.innerHTML = `
           <img src="/icon-192.png" alt="" style="width:40px;height:40px;border-radius:10px;flex:none;margin-top:2px">
           <span style="flex:1;min-width:0;display:block">
-            <span style="display:flex;justify-content:space-between;font-size:12px;letter-spacing:.03em;color:rgba(255,255,255,.55)">
+            <span style="display:flex;justify-content:space-between;font-size:12px;letter-spacing:.03em;color:${light ? "rgba(15,23,42,.5)" : "rgba(255,255,255,.55)"}">
               <span>HITTA LYAN</span><span>nu</span>
             </span>
             <span style="display:block;font-weight:600;font-size:15px;line-height:1.3;margin-top:2px"></span>
-            <span style="display:block;font-size:14px;line-height:1.35;color:rgba(255,255,255,.78);margin-top:1px"></span>
+            <span style="display:block;font-size:14px;line-height:1.35;color:${light ? "rgba(15,23,42,.72)" : "rgba(255,255,255,.78)"};margin-top:1px"></span>
           </span>`;
         const [title, body] = banner.querySelectorAll("span > span[style*='display:block']");
         title.textContent = push.title;
@@ -254,7 +265,7 @@ const scenes = {
         document.body.append(veil, banner);
         requestAnimationFrame(() => (veil.style.opacity = "1"));
         setTimeout(() => (banner.style.transform = "translateY(0)"), 900);
-      }, push);
+      }, { ...push, theme: THEME });
       await sleep(3200);
       // Trycket navigerar, så markören rörs inte efteråt: sidan den låg på är borta.
       const box = await page.locator("#promo-banner").boundingBox();
@@ -364,7 +375,7 @@ const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.key
 for (const n of wanted) {
   const scene = scenes[n];
   if (!scene) throw new Error(`Okänd scen: ${n}`);
-  const session = await launch({ login: n !== "1" });
+  const session = await launch({ login: n !== "1", theme: THEME });
   try {
     await scene(session);
   } finally {

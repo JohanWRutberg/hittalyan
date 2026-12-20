@@ -702,15 +702,23 @@ Koden ligger i `src/lib/instagram/`.
 
 ## Cookies och statistik
 
-Fyra slags cookies sätts utan att fråga, för att tjänsten ska fungera: sessionscookien,
-språkvalet, vald förmedling och den senaste sökningen per kö (`hl_search_<kö>`). De
-kräver inget samtycke.
+Fem slags cookies sätts utan att fråga, för att tjänsten ska fungera: sessionscookien,
+språkvalet, vald förmedling, den senaste sökningen per kö (`hl_search_<kö>`) och svaret
+i cookierutan (`hl_consent`). De kräver inget samtycke.
 
 Google Analytics gör det. Den laddas därför **inte alls** förrän användaren aktivt sagt
 ja, och samtyckesbannern visas bara när `NEXT_PUBLIC_GA_ID` är satt – finns ingen mätning
-finns inget att samtycka till, och då ska ingen banner störa. Valet ligger i
-`localStorage` (inte en cookie: det behövs bara i webbläsaren) och läses med
-`useSyncExternalStore`, vilket också ger synk mellan flikar. Sidvisningar skickas manuellt
+finns inget att samtycka till, och då ska ingen banner störa.
+
+**Svaret ligger i en cookie som servern sätter** (`POST /api/consent`, ett år), och
+rotlayouten läser den och skickar in den i rutan. Det låg förut i `localStorage`, och
+då "kom rutan upp hela tiden": servern kände inte till svaret och ritade rutan i varje
+sida tills JavaScript hunnit läsa det – på en telefon syntes den – och Safari raderar
+det skript har sparat efter sju dagar utan besök. En cookie som servern satt får leva
+sin tid ut. Gamla svar i `localStorage` flyttas över vid nästa besök. Svaret läses i
+webbläsaren med `useSyncExternalStore`, vilket ger synk mellan flikar. Hemskärmsappen
+och appars inbyggda webbläsare (Instagram, Gmail) har egna cookies och frågar en gång
+var. Sidvisningar skickas manuellt
 eftersom App Router byter sida utan omladdning (`analytics.tsx`):
 
 - **gtag-kön läggs upp direkt vid ja**, före Googles skript. Sidvisningen skickades

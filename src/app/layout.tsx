@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
+import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Analytics } from "@/components/analytics";
 import { CookieConsent } from "@/components/cookie-consent";
 import { GlobalPageLoader } from "@/components/global-page-loader";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { CONSENT_KEY, isConsent } from "@/lib/consent";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -31,9 +33,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const locale = await getLocale();
+  const [locale, jar] = await Promise.all([getLocale(), cookies()]);
   // Utan mät-id finns inga icke-nödvändiga cookies, och därmed inget att fråga om.
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
+  // Svaret i cookierutan, så att rutan inte ritas för den som redan svarat.
+  const saved = jar.get(CONSENT_KEY)?.value;
+  const consent = isConsent(saved) ? saved : null;
   return (
     <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
@@ -44,7 +49,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider>
           {children}
-          <CookieConsent enabled={!!gaId} />
+          <CookieConsent enabled={!!gaId} initial={consent} />
           <Analytics gaId={gaId} />
           {/* Laddningshuset vid sidbyten och allt annat som tar tid. Läser
               useSearchParams och behöver därför en egen Suspense-gräns. */}

@@ -5,19 +5,38 @@ import Link from "next/link";
 import { Cookie } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
-import { clearConsent, consentServerSnapshot, readConsent, subscribeConsent, writeConsent } from "@/lib/consent";
+import {
+  clearConsent,
+  consentServerSnapshot,
+  readConsent,
+  readLegacyConsent,
+  subscribeConsent,
+  writeConsent,
+  type Consent,
+} from "@/lib/consent";
 
 /**
  * Samtyckesbanner. Visas bara när det faktiskt finns statistik att samtycka till
  * (NEXT_PUBLIC_GA_ID satt) och användaren inte redan valt.
+ *
+ * `initial` är svaret som servern läst ur cookien. Utan det ritade servern rutan
+ * i varje sida, och den försvann först när JavaScript hunnit läsa svaret.
  */
-export function CookieConsent({ enabled }: { enabled: boolean }) {
+export function CookieConsent({ enabled, initial }: { enabled: boolean; initial: Consent | null }) {
   const t = useTranslations("cookies");
-  // Valet bor i webbläsaren, inte i React. Sidfotens "Cookieinställningar"
+  // Valet bor i en cookie, inte i React. Sidfotens "Cookieinställningar"
   // nollställer det och öppnar bannern igen, även i en annan flik.
-  const consent = useSyncExternalStore(subscribeConsent, readConsent, consentServerSnapshot);
+  const consent = useSyncExternalStore(subscribeConsent, readConsent, () => initial);
   const open = enabled && consent == null;
   const ref = useRef<HTMLDivElement>(null);
+
+  // Svar från tiden då valet låg i localStorage flyttas till cookien, en gång,
+  // så att ingen behöver svara igen.
+  useEffect(() => {
+    if (initial) return;
+    const legacy = readLegacyConsent();
+    if (legacy) writeConsent(legacy);
+  }, [initial]);
 
   // Rutan ligger fast över sidans nederkant och täckte "Skapa konto" på en vanlig
   // laptopskärm, utan att sidan gick att scrolla förbi den – man var tvungen att

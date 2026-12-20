@@ -12,7 +12,7 @@ import { filtersToQuery, parseFilters } from "@/lib/filters";
 import { FilterFields, Check } from "@/components/filter-fields";
 import type { Market } from "@/lib/markets";
 import { useRevealResults, useStickyPanel, useSuspendSticky } from "@/components/sticky-panel";
-import { CollapseToggle } from "@/components/collapse-toggle";
+import { CollapseToggle, ROW_GRID, ROW_TOGGLE } from "@/components/collapse-toggle";
 import { BuildingLoader } from "@/components/building-loader";
 import { useListingsNav } from "@/components/listings-nav";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -158,13 +158,13 @@ export function FilterPanel({
       // överkant, eftersom kartans underkant redan drar linjen.
       style={pinned ? { borderRadius: 0, borderTopWidth: 0 } : undefined}
     >
-      {/* Tre spalter, så pilen hamnar mitt i fältet oavsett hur breda sidorna är.
-          Hela raden fäller in och ut – en generös tryckyta på mobil. Pilen inuti är
-          den tangentbordsnåbara kontrollen; raden är en ren pekargenväg. */}
+      {/* Pilen i mitten från sm, längst till höger på mobil (ROW_GRID). Hela raden
+          fäller in och ut – en generös tryckyta på mobil. Pilen inuti är den
+          tangentbordsnåbara kontrollen; raden är en ren pekargenväg. */}
       <div
         onClick={() => setOpen(!open)}
-        className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
-          pinned ? "px-3 py-1.5" : "px-5 py-3"
+        className={`${ROW_GRID} cursor-pointer items-center transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+          pinned ? "px-3 py-1.5" : "px-4 py-3 sm:px-5"
         }`}
       >
         <div className="flex min-w-0 items-center gap-2 justify-self-start text-sm font-semibold">
@@ -172,8 +172,8 @@ export function FilterPanel({
           <span className="truncate">{t("title")}</span>
           {activeCount > 0 && <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-xs text-white">{activeCount}</span>}
         </div>
-        <CollapseToggle expanded={open} onToggle={() => setOpen(!open)} label={open ? t("hide") : t("show")} compact={pinned} />
-        <div className="flex items-center gap-2 justify-self-end">
+        <CollapseToggle expanded={open} onToggle={() => setOpen(!open)} label={open ? t("hide") : t("show")} compact={pinned} className={ROW_TOGGLE} />
+        <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
           {/* Bara från sm och uppåt. På en telefon får rubrikraden inte plats med en
               knapp till utan att "Bevaka" krymper till en ikon; där ligger de sparade
               sökningarna i stället överst i det utfällda filtret. De långa texterna
@@ -205,10 +205,12 @@ export function FilterPanel({
               }}
               className="btn-ghost px-2 py-1.5 text-xs sm:px-2.5"
             >
-              <X className="size-3.5" /> <span className="hidden sm:inline">{t("clear")}</span>
+              {/* Ordet syns även på mobil. Ett ensamt kryss bredvid pilen lästes inte
+                  som "rensa" – det kunde lika gärna ha stängt panelen. */}
+              <X className="hidden size-3.5 sm:block" /> {t("clear")}
             </button>
           )}
-          <Link href={`/bevakningar/ny?${query}`} onClick={(e) => e.stopPropagation()} className="btn-secondary px-3 py-1.5 text-xs">
+          <Link href={`/bevakningar/ny?${query}`} onClick={(e) => e.stopPropagation()} className="btn-secondary px-2.5 py-1.5 text-xs sm:px-3">
             <BellPlus className="size-3.5" /> <span className="lg:hidden">{t("watchThisShort")}</span><span className="hidden lg:inline">{t("watchThis")}</span>
           </Link>
         </div>

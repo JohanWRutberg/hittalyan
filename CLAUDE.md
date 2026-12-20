@@ -421,6 +421,10 @@ helhetsbilden mitt i att man tittar på ett kvarter.
   fastnaglade behållare. Den ska inte vara ett eget sticky-element: då fastnar den på
   `top: 0`, alltså bakom kartan, och hoppar ned först när dess sentinel når toppen.
   Med en gemensam behållare följs de åt utan att någon höjd behöver mätas.
+- **Pilarna som fäller in kartan och filtret** sitter mitt i raden från `sm`, men längst
+  till höger och mindre på mobil (`ROW_GRID` i `collapse-toggle.tsx`, delat av båda
+  raderna så att pilarna står rakt under varandra). I mitten tog de så mycket plats att
+  "Rensa" fick krympa till ett ensamt kryss, som ingen förstod. Nu står ordet kvar.
 - **Kartan går att vika in manuellt** till bara sin rubrikrad (`collapsed`), skilt från
   `expanded` som styr höjden i utfällt läge. Rubrikraden syns alltid vid scroll.
 - Filterpanelen ligger i kartans fastnaglade behållare, mellan kartan och sorteringen.

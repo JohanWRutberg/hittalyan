@@ -14,7 +14,7 @@ import { useHoveredListing } from "@/components/hovered-listing";
 import { marketInfo, type Market } from "@/lib/markets";
 import { useResolvedTheme } from "@/lib/use-theme";
 import { RevealResultsProvider, StickyPanelProvider, SuspendStickyProvider } from "@/components/sticky-panel";
-import { CollapseToggle } from "@/components/collapse-toggle";
+import { CollapseToggle, ROW_GRID, ROW_TOGGLE } from "@/components/collapse-toggle";
 import type { Locale } from "@/i18n/config";
 import { listingPath } from "@/lib/listing-page";
 
@@ -721,13 +721,13 @@ export function ListingsMap({
         className="card overflow-hidden transition-[border-radius] duration-200 ease-out motion-reduce:transition-none"
         style={pinned ? { borderRadius: 0 } : undefined}
       >
-      {/* Tre spalter, så pilen hamnar mitt i fältet oavsett hur breda sidorna är.
-          Hela raden fäller in och ut – en generös tryckyta på mobil. Pilen inuti är
+      {/* Pilen i mitten från sm, längst till höger på mobil (ROW_GRID), rakt
+          över filtrets pil. Hela raden fäller in och ut – en generös tryckyta på mobil. Pilen inuti är
           den tangentbordsnåbara kontrollen; raden är en ren pekargenväg. */}
       <div
         onClick={toggleCollapsed}
-        className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 overflow-hidden transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
-          compactHeader ? "px-3 py-1.5" : "px-5 py-3"
+        className={`${ROW_GRID} cursor-pointer items-center overflow-hidden transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+          compactHeader ? "px-3 py-1.5" : "px-4 py-3 sm:px-5"
         }`}
       >
         <div className="flex min-w-0 items-center gap-2 justify-self-start text-sm font-semibold">
@@ -748,6 +748,7 @@ export function ListingsMap({
           onToggle={toggleCollapsed}
           label={collapsed ? t("unfold") : t("fold")}
           compact={compactHeader}
+          className={ROW_TOGGLE}
         />
         <div className="flex shrink-0 items-center gap-1 justify-self-end">
           {/* Dold på mobil: där räcker MapLibres egen fullskärmsknapp i kartan,

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "lucide-react";
+import { Home, ListFilter, MapPin, X, type LucideIcon } from "lucide-react";
 import type { AreaMap, Filters } from "@/lib/filters";
 import type { AreaCounts } from "@/lib/areas";
 import { marketInfo, type Market } from "@/lib/markets";
@@ -17,6 +17,7 @@ export function FilterFields({
   compact,
   counts,
   market,
+  extra,
 }: {
   areas: AreaMap;
   initial: Partial<Filters>;
@@ -25,6 +26,8 @@ export function FilterFields({
   counts?: AreaCounts;
   /** Förmedlingen filtren gäller; alla har inte samma uppgifter om annonserna. */
   market: Market;
+  /** Fler fält i avsnittet om annonserna, t.ex. "Visa bara nya" i listans filter. */
+  extra?: ReactNode;
 }) {
   const t = useTranslations("filters");
   const info = marketInfo(market);
@@ -77,115 +80,139 @@ export function FilterFields({
     return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
   }
 
+  // Fälten är grupperade i avsnitt med egen ton – var, vad för bostad och vilka
+  // annonser – så att det syns vad som hör ihop. Utan grupperna flöt ett tiotal
+  // fält ihop till en enda vit yta.
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <input type="hidden" name="kommuner" value={kommuner.join(",")} />
       <input type="hidden" name="stadsdelar" value={stadsdelar.join(",")} />
       <input type="hidden" name="uteslutKommuner" value={excludeKommuner ? "1" : ""} />
       <input type="hidden" name="uteslutStadsdelar" value={excludeStadsdelar ? "1" : ""} />
 
-      <fieldset>
-        <legend className="sr-only">{t("kommun")}</legend>
-        <PickerHeading
-          label={t("kommun")}
-          exclude={excludeKommuner}
-          onChange={(v) => {
-            setExcludeKommuner(v);
-            pruneStadsdelar(kommuner, v);
-          }}
-          selected={kommuner.length}
-          onClear={() => {
-            setKommuner([]);
-            setExcludeKommuner(false);
-          }}
-        />
-        <ChipPicker
-          options={kommunOptions}
-          showCounts={!!counts}
-          selected={kommuner}
-          exclude={excludeKommuner}
-          onToggle={(v) => {
-            const next = toggle(kommuner, v);
-            setKommuner(next);
-            pruneStadsdelar(next, excludeKommuner);
-          }}
-          placeholder={excludeKommuner ? t("excludeKommunerNone") : t("allKommuner")}
-        />
-      </fieldset>
+      <FilterSection icon={MapPin} title={t("sections.where")}>
+        <fieldset>
+          <legend className="sr-only">{t("kommun")}</legend>
+          <PickerHeading
+            label={t("kommun")}
+            exclude={excludeKommuner}
+            onChange={(v) => {
+              setExcludeKommuner(v);
+              pruneStadsdelar(kommuner, v);
+            }}
+            selected={kommuner.length}
+            onClear={() => {
+              setKommuner([]);
+              setExcludeKommuner(false);
+            }}
+          />
+          <ChipPicker
+            options={kommunOptions}
+            showCounts={!!counts}
+            selected={kommuner}
+            exclude={excludeKommuner}
+            onToggle={(v) => {
+              const next = toggle(kommuner, v);
+              setKommuner(next);
+              pruneStadsdelar(next, excludeKommuner);
+            }}
+            placeholder={excludeKommuner ? t("excludeKommunerNone") : t("allKommuner")}
+          />
+        </fieldset>
 
-      <fieldset>
-        <legend className="sr-only">{t("area")}</legend>
-        <PickerHeading
-          label={t("area")}
-          exclude={excludeStadsdelar}
-          onChange={setExcludeStadsdelar}
-          selected={stadsdelar.length}
-          onClear={() => {
-            setStadsdelar([]);
-            setExcludeStadsdelar(false);
-          }}
-        />
-        <ChipPicker
-          options={stadsdelOptions}
-          showCounts={!!counts}
-          selected={stadsdelar}
-          exclude={excludeStadsdelar}
-          onToggle={(v) => setStadsdelar(toggle(stadsdelar, v))}
-          placeholder={
-            excludeStadsdelar
-              ? t("excludeAreasNone")
-              : narrowed
-                ? t("areaAllSelected")
-                : counts
-                  ? t("areaWithListings")
-                  : t("areaPickKommun")
-          }
-          searchable
-        />
-      </fieldset>
+        <fieldset>
+          <legend className="sr-only">{t("area")}</legend>
+          <PickerHeading
+            label={t("area")}
+            exclude={excludeStadsdelar}
+            onChange={setExcludeStadsdelar}
+            selected={stadsdelar.length}
+            onClear={() => {
+              setStadsdelar([]);
+              setExcludeStadsdelar(false);
+            }}
+          />
+          <ChipPicker
+            options={stadsdelOptions}
+            showCounts={!!counts}
+            selected={stadsdelar}
+            exclude={excludeStadsdelar}
+            onToggle={(v) => setStadsdelar(toggle(stadsdelar, v))}
+            placeholder={
+              excludeStadsdelar
+                ? t("excludeAreasNone")
+                : narrowed
+                  ? t("areaAllSelected")
+                  : counts
+                    ? t("areaWithListings")
+                    : t("areaPickKommun")
+            }
+            searchable
+          />
+        </fieldset>
 
-      <div>
-        <label className="label" htmlFor="adress">{t("addressLabel")}</label>
-        <input id="adress" name="adress" defaultValue={initial.adress ?? ""} placeholder={t("addressPlaceholder")} className="input" />
-        <p className="mt-1 text-xs text-muted">{t("addressHelp")}</p>
-      </div>
-
-      <div className={`grid gap-3 ${compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
-        <Range label={t("rooms")} name="Rum" min={initial.minRum} max={initial.maxRum} step="0.5" />
-        <Range label={t("areaM2")} name="Yta" min={initial.minYta} max={initial.maxYta} />
-        <Range label={t("rentPerMonth")} name="Hyra" min={initial.minHyra} max={initial.maxHyra} step="100" />
-        {info.hasFloor && <Range label={t("floor")} name="Vaning" min={initial.minVaning} max={initial.maxVaning} />}
-      </div>
-
-      {/* HomeQ lämnar inte ut balkong, hiss eller nyproduktion, och kryssrutor som
-          alltid ger noll träffar är värre än inga kryssrutor alls. */}
-      {info.hasAmenities && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Check name="balkong" label={t("balcony")} checked={initial.balkong} />
-          <Check name="hiss" label={t("elevator")} checked={initial.hiss} />
-          <Check name="nyproduktion" label={t("newBuildOnly")} checked={initial.nyproduktion} />
+        <div>
+          <label className="label" htmlFor="adress">{t("addressLabel")}</label>
+          <input id="adress" name="adress" defaultValue={initial.adress ?? ""} placeholder={t("addressPlaceholder")} className="input" />
+          <p className="mt-1 text-xs text-muted">{t("addressHelp")}</p>
         </div>
-      )}
+      </FilterSection>
 
-      {/* Boplats Väst märker inte ut specialköer i annonserna, så där finns inget att välja bort. */}
-      {info.hasSpecialQueues && (
-        // Utfälld när någon specialkö redan är vald – annars syns inte att filtret
-        // innehåller dem, till exempel när man kommer till en ny bevakning från
-        // "Bevaka detta filter".
-        <details
-          open={!!(initial.inkluderaUngdom || initial.inkluderaStudent || initial.inkluderaSenior || initial.inkluderaKorttid)}
-          className="rounded-xl border border-line bg-canvas p-3"
-        >
-          <summary className="cursor-pointer text-sm font-medium text-muted">{t("specialQueues")}</summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <Check name="inkluderaUngdom" label={t("includeYouth")} checked={initial.inkluderaUngdom} />
-            <Check name="inkluderaStudent" label={t("includeStudent")} checked={initial.inkluderaStudent} />
-            <Check name="inkluderaSenior" label={t("includeSenior")} checked={initial.inkluderaSenior} />
-            <Check name="inkluderaKorttid" label={t("includeShortTerm")} checked={initial.inkluderaKorttid} />
+      <FilterSection icon={Home} title={t("sections.home")}>
+        <div className={`grid gap-3 ${compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
+          <Range label={t("rooms")} name="Rum" min={initial.minRum} max={initial.maxRum} step="0.5" />
+          <Range label={t("areaM2")} name="Yta" min={initial.minYta} max={initial.maxYta} />
+          <Range label={t("rentPerMonth")} name="Hyra" min={initial.minHyra} max={initial.maxHyra} step="100" />
+          {info.hasFloor && <Range label={t("floor")} name="Vaning" min={initial.minVaning} max={initial.maxVaning} />}
+        </div>
+
+        {/* HomeQ lämnar inte ut balkong, hiss eller nyproduktion, och kryssrutor som
+            alltid ger noll träffar är värre än inga kryssrutor alls. */}
+        {info.hasAmenities && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Check name="balkong" label={t("balcony")} checked={initial.balkong} />
+            <Check name="hiss" label={t("elevator")} checked={initial.hiss} />
+            <Check name="nyproduktion" label={t("newBuildOnly")} checked={initial.nyproduktion} />
           </div>
-        </details>
+        )}
+      </FilterSection>
+
+      {(info.hasSpecialQueues || extra) && (
+        <FilterSection icon={ListFilter} title={t("sections.listings")}>
+          {/* Boplats Väst märker inte ut specialköer i annonserna, så där finns inget att välja bort. */}
+          {info.hasSpecialQueues && (
+            // Utfälld när någon specialkö redan är vald – annars syns inte att filtret
+            // innehåller dem, till exempel när man kommer till en ny bevakning från
+            // "Bevaka detta filter".
+            <details
+              open={!!(initial.inkluderaUngdom || initial.inkluderaStudent || initial.inkluderaSenior || initial.inkluderaKorttid)}
+              className="rounded-xl border border-line bg-surface p-3"
+            >
+              <summary className="cursor-pointer text-sm font-medium text-muted">{t("specialQueues")}</summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <Check name="inkluderaUngdom" label={t("includeYouth")} checked={initial.inkluderaUngdom} />
+                <Check name="inkluderaStudent" label={t("includeStudent")} checked={initial.inkluderaStudent} />
+                <Check name="inkluderaSenior" label={t("includeSenior")} checked={initial.inkluderaSenior} />
+                <Check name="inkluderaKorttid" label={t("includeShortTerm")} checked={initial.inkluderaKorttid} />
+              </div>
+            </details>
+          )}
+          {extra}
+        </FilterSection>
       )}
     </div>
+  );
+}
+
+/** Ett avsnitt i filtret: svag grön ton och en rubrik, så att fälten som hör ihop syns som en grupp. */
+function FilterSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-tint-line bg-tint p-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-accent">
+        <Icon className="size-4" aria-hidden /> {title}
+      </h3>
+      {children}
+    </section>
   );
 }
 

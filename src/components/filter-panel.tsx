@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { SlidersHorizontal, X, BellPlus, Search, ChevronUp, Bookmark, RotateCcw } from "lucide-react";
+import { SlidersHorizontal, X, BellPlus, Search, ChevronUp, ChevronDown, Bookmark, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -59,7 +59,12 @@ export function FilterPanel({
   const setOpen = (next: boolean) => {
     setOpenState(next);
     if (next) setPresetsOpen(false);
+    else setFormPresetsOpen(false);
   };
+  // I det utfällda formuläret är de sparade sökningarna ihopfällda bakom en rad.
+  // De låg förut alltid överst och tryckte ned sökfälten, så att det var svårt
+  // att se var man söker. Fälls ihop igen varje gång formuläret stängs.
+  const [formPresetsOpen, setFormPresetsOpen] = useState(false);
   // Med formuläret utfällt visar knappen var listan ligger i stället för att
   // fälla ut remsan: dit scrollas, och listan blinkar till.
   const formPresetsRef = useRef<HTMLDivElement>(null);
@@ -74,6 +79,8 @@ export function FilterPanel({
       setPresetsOpen(!presetsOpen);
       return;
     }
+    // Med formuläret utfällt fälls listan ut där, överst i formuläret.
+    setFormPresetsOpen(true);
     formPresetsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     setFlashPresets(true);
   }
@@ -81,6 +88,7 @@ export function FilterPanel({
   const [presetItems, setPresetItems] = useState(presets);
   const closeAfterPreset = () => {
     setPresetsOpen(false);
+    setFormPresetsOpen(false);
     // Formuläret fälls ihop: dess fält läser filtren bara när det monteras, och
     // hade annars visat den gamla sökningen.
     setOpen(false);
@@ -232,9 +240,33 @@ export function FilterPanel({
                 formulär får inte ligga i varandra. */}
             <div
               ref={formPresetsRef}
-              className={`scroll-mt-24 border-b border-line px-5 pb-4 pt-5 transition-colors duration-500 ${flashPresets ? "bg-accent-soft" : ""}`}
+              className={`scroll-mt-24 border-b border-line transition-colors duration-500 ${flashPresets ? "bg-accent-soft" : ""}`}
             >
-              <SearchPresets market={market} items={presetItems} setItems={setPresetItems} onApplied={closeAfterPreset} />
+              <button
+                type="button"
+                aria-expanded={formPresetsOpen}
+                aria-controls="form-presets"
+                onClick={() => setFormPresetsOpen(!formPresetsOpen)}
+                className="flex w-full items-center gap-2 px-5 py-3 text-left text-sm font-semibold hover:text-accent"
+              >
+                <Bookmark className={`size-4 shrink-0 text-accent ${formPresetsOpen ? "fill-current" : ""}`} />
+                <span>{t("presets.title")}</span>
+                {presetItems.length > 0 && <span className="font-normal text-muted">{presetItems.length}</span>}
+                <ChevronDown
+                  className={`ml-auto size-4 text-muted transition-transform duration-200 motion-reduce:transition-none ${formPresetsOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {formPresetsOpen && (
+                <div id="form-presets" className="px-5 pb-4">
+                  <SearchPresets
+                    market={market}
+                    items={presetItems}
+                    setItems={setPresetItems}
+                    onApplied={closeAfterPreset}
+                    showTitle={false}
+                  />
+                </div>
+              )}
             </div>
             {/* Formuläret byggs om när filtren ändras – efter "Rensa", en sparad
                 sökning eller en sökning. Fälten läser filtren bara när de

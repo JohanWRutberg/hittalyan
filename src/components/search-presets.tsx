@@ -23,6 +23,7 @@ export function SearchPresets({
   items,
   setItems,
   onApplied,
+  showTitle = true,
   className = "",
 }: {
   market: Market;
@@ -31,6 +32,8 @@ export function SearchPresets({
   setItems: React.Dispatch<React.SetStateAction<SearchPresetDTO[]>>;
   /** Anropas när en sparad sökning valts, så att panelen kan fällas ihop. */
   onApplied?: () => void;
+  /** Rubriken utelämnas där en utfällningsrad ovanför redan bär namnet. */
+  showTitle?: boolean;
   className?: string;
 }) {
   const t = useTranslations("filters.presets");
@@ -61,7 +64,7 @@ export function SearchPresets({
 
   return (
     <div className={`space-y-3 ${className}`}>
-      <p className="label mb-0!">{t("title")}</p>
+      {showTitle && <p className="label mb-0!">{t("title")}</p>}
       {items.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (

@@ -277,8 +277,13 @@ export function FilterPanel({
             <form key={filtersToQuery(formFilters)} onSubmit={onSubmit}>
             {/* Hela formuläret, utan egen scrollbar: utfällt fastnar panelen inte. */}
             <div className="space-y-5 p-5">
-              <FilterFields areas={areas} initial={formFilters} counts={counts} market={market} />
-              <Check name="nya" label={t("onlyNew")} checked={formFilters.nya} />
+              <FilterFields
+                areas={areas}
+                initial={formFilters}
+                counts={counts}
+                market={market}
+                extra={<Check name="nya" label={t("onlyNew")} checked={formFilters.nya} />}
+              />
               {/* "Dölj" även längst ned: panelen kan vara lång, och den enda knappen
                   satt förut högst upp, där testarna inte hittade den. */}
               <div className="flex justify-end gap-2">

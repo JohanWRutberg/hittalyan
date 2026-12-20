@@ -32,6 +32,10 @@
   --accent-soft: #effaf7;
   --accent-line: #b0e6d6;
   --accent-line-strong: #7cd3bd;
+  /* Svag grön ton för grupper i formulär (filtrets avsnitt). Ljusare än
+     accent-soft, så att valda kryssrutor och chips fortfarande syns mot den. */
+  --tint: #f3faf7;
+  --tint-line: #d6ede5;
 
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
@@ -79,6 +83,8 @@
   --accent-soft: #12352d;
   --accent-line: #1d5548;
   --accent-line-strong: #27705d;
+  --tint: #162a2b;
+  --tint-line: #224440;
 
   --danger: #fca5a5;
   --danger-soft: #2a1416;
@@ -134,6 +140,8 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
   --color-accent-line-strong: var(--accent-line-strong);
+  --color-tint: var(--tint);
+  --color-tint-line: var(--tint-line);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);

@@ -8,8 +8,16 @@
  * webbläsaren tar över utan hydreringsvarning.
  */
 
-export const PAGE_SIZES = [10, 25, 50, 75, 100] as const;
-export const DEFAULT_PAGE_SIZE = 25;
+/**
+ * Alla är delbara med 12, så att en full sida slutar med en full rad oavsett
+ * hur många kolumner rutnätet har (1, 2, 3 eller 4 beroende på skärm och
+ * visning, se `LAYOUT_GRID`). Med 25 stod ett ensamt kort på sista raden.
+ */
+export const PAGE_SIZES = [12, 24, 48, 72, 96] as const;
+export const DEFAULT_PAGE_SIZE = 24;
+
+/** Tidigare val, som översätts till närmaste nya i stället för att nollställas. */
+const LEGACY: Record<number, number> = { 10: 12, 25: 24, 50: 48, 75: 72, 100: 96 };
 
 const KEY = "hl_page_size";
 const EVENT = "hl-page-size-change";
@@ -17,7 +25,8 @@ const EVENT = "hl-page-size-change";
 export function readPageSize(): number {
   if (typeof window === "undefined") return DEFAULT_PAGE_SIZE;
   try {
-    const n = Number(window.localStorage.getItem(KEY));
+    const stored = Number(window.localStorage.getItem(KEY));
+    const n = LEGACY[stored] ?? stored;
     return (PAGE_SIZES as readonly number[]).includes(n) ? n : DEFAULT_PAGE_SIZE;
   } catch {
     // Privat läge eller blockerad lagring: kör vidare med standardvärdet.

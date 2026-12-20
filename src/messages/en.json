@@ -312,6 +312,11 @@
         "empty": "There is no search to save.",
         "limit": "You have reached the limit of saved searches for this queue. Remove one first."
       }
+    },
+    "sections": {
+      "where": "Where",
+      "home": "The home",
+      "listings": "Listings"
     }
   },
   "sort": {

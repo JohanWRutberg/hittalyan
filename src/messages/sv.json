@@ -312,6 +312,11 @@
         "empty": "Det finns ingen sökning att spara.",
         "limit": "Du har nått taket för sparade sökningar i den här kön. Ta bort en först."
       }
+    },
+    "sections": {
+      "where": "Var",
+      "home": "Bostaden",
+      "listings": "Annonser"
     }
   },
   "sort": {

@@ -522,8 +522,9 @@ sidans tyngsta post – börja där om annonslistan känns seg, inte i antalet f
   paginering i webbläsaren bevarar ordningen.
 - Annonser utan koordinater filtreras aldrig bort av kartutsnittet; de ska inte försvinna
   för att förmedlingen saknar position.
-- Antal per sida (10/25/50/75/100) är en ren webbläsarinställning i localStorage,
-  se `page-size.ts`.
+- Antal per sida (12/24/48/72/96) är en ren webbläsarinställning i localStorage,
+  se `page-size.ts`. Alla är delbara med 12, så att en full sida slutar med en
+  full rad i alla visningar (1–4 kolumner). Lägg inte till ett val som inte är det.
 
 **Ordningen är karta, filter, sortering**, alla i kartans fastnaglade behållare
 (`belowMap` och `footer` i `ListingsMap`).

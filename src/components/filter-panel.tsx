@@ -153,7 +153,9 @@ export function FilterPanel({
 
   return (
     <div
-      className="card overflow-hidden transition-[border-radius] duration-200 ease-out motion-reduce:transition-none"
+      // overflow-clip, inte hidden: hidden gör panelen till en scrollbehållare, och då
+      // fastnar Sök-raden längst ned mot panelen i stället för mot skärmen.
+      className="card overflow-clip transition-[border-radius] duration-200 ease-out motion-reduce:transition-none"
       // Fastnaglat sitter filtret direkt under kartan: raka hörn, och ingen egen
       // överkant, eftersom kartans underkant redan drar linjen.
       style={pinned ? { borderRadius: 0, borderTopWidth: 0 } : undefined}
@@ -236,7 +238,7 @@ export function FilterPanel({
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden border-t border-line"
+            className="overflow-clip border-t border-line"
           >
             {/* Utanför filterformuläret: spara-fältet är ett eget formulär, och
                 formulär får inte ligga i varandra. */}
@@ -285,8 +287,12 @@ export function FilterPanel({
                 extra={<Check name="nya" label={t("onlyNew")} checked={formFilters.nya} />}
               />
               {/* "Dölj" även längst ned: panelen kan vara lång, och den enda knappen
-                  satt förut högst upp, där testarna inte hittade den. */}
-              <div className="flex justify-end gap-2">
+                  satt förut högst upp, där testarna inte hittade den.
+                  Raden står kvar i skärmens underkant medan formuläret scrollar
+                  förbi, så att Sök alltid går att nå utan att scrolla ned. Det
+                  kräver overflow-clip (inte hidden) på panelen och den utfällbara
+                  rutan ovanför. Utfällt fastnar panelen inte, så sidan scrollar. */}
+              <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex justify-end gap-2 border-t border-line bg-surface px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_20px_-14px_rgb(15_23_42/0.3)]">
                 <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
                   <ChevronUp className="size-4" /> {t("hide")}
                 </button>

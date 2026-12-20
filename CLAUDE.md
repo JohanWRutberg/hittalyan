@@ -434,6 +434,12 @@ helhetsbilden mitt i att man tittar på ett kvarter.
   Sök-knappen hamnat utanför skärmen. Fälls filtret ut medan panelen sitter fast
   scrollar sidan upp till panelens plats. Filtret är **ihopfällt från början**, även
   med aktiva filter – sökningen sparas mellan besöken, så filter är nästan alltid aktiva.
+- **Sök-raden står kvar i skärmens underkant** medan det utfällda formuläret scrollar
+  förbi (`sticky bottom-0` i `filter-panel.tsx`). Det fungerar bara för att panelen
+  och den utfällbara rutan har `overflow-clip`: med `overflow-hidden` blir de
+  scrollbehållare och raden fastnar mot dem i stället för mot skärmen. Byt inte
+  tillbaka. Formuläret har två spalter från `lg` (plats till vänster, bostaden och
+  annonserna till höger), i grupper med ram och skugga (`.filter-section`).
 - Den fastnaglade behållaren **håller sin plats i flödet** med en uträknad marginal,
   så att listan inte rycker när den fastnar. Det som kan fällas ihop (kartan,
   filterformuläret) märks med `data-sticky-collapsible` och släpper sin plats när

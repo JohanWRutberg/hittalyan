@@ -34,13 +34,14 @@
   --accent-line-strong: #7cd3bd;
   /* Svag grön ton för grupper i formulär (filtrets avsnitt). Ljusare än
      accent-soft, så att valda kryssrutor och chips fortfarande syns mot den. */
-  --tint: #e5f3ee;
-  --tint-line: #b3dccd;
-  /* Ram runt fälten i en tonad grupp: tydligare än --line, som försvann mot tonen. */
+  /* Grupper i formulär (filtrets avsnitt): neutral ton strax under kortets vita. */
+  --section: #f6f8fa;
+  --section-line: #d3dde5;
+  /* Ram runt fälten i en grupp: tydligare än --line, som försvann mot bakgrunden. */
   --field-line: #bccbd6;
   /* Lätt upphöjning för grupperna: ljuskant överst, mjuk skugga under. */
-  --section-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(15 23 42 / 0.05),
-    0 8px 18px -10px rgb(19 101 88 / 0.3);
+  --section-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(15 23 42 / 0.05),
+    0 8px 18px -10px rgb(15 23 42 / 0.22);
   --field-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
 
   --danger: #b91c1c;
@@ -89,8 +90,8 @@
   --accent-soft: #12352d;
   --accent-line: #1d5548;
   --accent-line-strong: #27705d;
-  --tint: #18302f;
-  --tint-line: #2b5850;
+  --section: #1c2734;
+  --section-line: #334152;
   --field-line: #3d4d5e;
   --section-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3),
     0 8px 18px -10px rgb(0 0 0 / 0.6);
@@ -373,12 +374,16 @@ input[type="radio"]:not(:disabled),
 }
 
 /* En grupp i filtret (filter-fields.tsx). Fälten inuti får tydligare ram och en
-   liten skugga, så att de lyfter från tonen. Fokus och ikryssat behåller sina
+   liten skugga, så att de lyfter från bakgrunden. En grön ton prövades och
+   valdes bort – gruppen skiljs ut med ram, skugga och en rubrikrad i stället. Fokus och ikryssat behåller sina
    egna färger – därav :not(...). */
 .filter-section {
-  background: var(--tint);
-  border: 1px solid var(--tint-line);
+  background: var(--section);
+  border: 1px solid var(--section-line);
   box-shadow: var(--section-shadow);
+}
+.filter-section__head {
+  border-bottom: 1px solid var(--section-line);
 }
 .filter-section .input:not(:focus),
 .filter-section .field-box:not(label:has(:checked)) {

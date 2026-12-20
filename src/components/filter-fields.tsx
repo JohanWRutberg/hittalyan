@@ -80,11 +80,15 @@ export function FilterFields({
     return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
   }
 
-  // Fälten är grupperade i avsnitt med egen ton – var, vad för bostad och vilka
+  // Fälten är grupperade i avsnitt med egen ram – var, vad för bostad och vilka
   // annonser – så att det syns vad som hör ihop. Utan grupperna flöt ett tiotal
   // fält ihop till en enda vit yta.
+  //
+  // Från lg två spalter: platsen till vänster, bostaden och annonserna till höger.
+  // Formuläret blir då ungefär hälften så högt och Sök-knappen hamnar närmare.
+  // Inte i bevakningsformuläret (compact), som redan är smalt.
   return (
-    <div className="space-y-4">
+    <div className={compact ? "space-y-4" : "space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0"}>
       <input type="hidden" name="kommuner" value={kommuner.join(",")} />
       <input type="hidden" name="stadsdelar" value={stadsdelar.join(",")} />
       <input type="hidden" name="uteslutKommuner" value={excludeKommuner ? "1" : ""} />
@@ -158,60 +162,68 @@ export function FilterFields({
         </div>
       </FilterSection>
 
-      <FilterSection icon={Home} title={t("sections.home")}>
-        <div className={`grid gap-3 ${compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
-          <Range label={t("rooms")} name="Rum" min={initial.minRum} max={initial.maxRum} step="0.5" />
-          <Range label={t("areaM2")} name="Yta" min={initial.minYta} max={initial.maxYta} />
-          <Range label={t("rentPerMonth")} name="Hyra" min={initial.minHyra} max={initial.maxHyra} step="100" />
-          {info.hasFloor && <Range label={t("floor")} name="Vaning" min={initial.minVaning} max={initial.maxVaning} />}
-        </div>
-
-        {/* HomeQ lämnar inte ut balkong, hiss eller nyproduktion, och kryssrutor som
-            alltid ger noll träffar är värre än inga kryssrutor alls. */}
-        {info.hasAmenities && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Check name="balkong" label={t("balcony")} checked={initial.balkong} />
-            <Check name="hiss" label={t("elevator")} checked={initial.hiss} />
-            <Check name="nyproduktion" label={t("newBuildOnly")} checked={initial.nyproduktion} />
+      <div className="space-y-4">
+        <FilterSection icon={Home} title={t("sections.home")}>
+          <div className={`grid gap-3 ${compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-2"}`}>
+            <Range label={t("rooms")} name="Rum" min={initial.minRum} max={initial.maxRum} step="0.5" />
+            <Range label={t("areaM2")} name="Yta" min={initial.minYta} max={initial.maxYta} />
+            <Range label={t("rentPerMonth")} name="Hyra" min={initial.minHyra} max={initial.maxHyra} step="100" />
+            {info.hasFloor && <Range label={t("floor")} name="Vaning" min={initial.minVaning} max={initial.maxVaning} />}
           </div>
-        )}
-      </FilterSection>
 
-      {(info.hasSpecialQueues || extra) && (
-        <FilterSection icon={ListFilter} title={t("sections.listings")}>
-          {/* Boplats Väst märker inte ut specialköer i annonserna, så där finns inget att välja bort. */}
-          {info.hasSpecialQueues && (
-            // Utfälld när någon specialkö redan är vald – annars syns inte att filtret
-            // innehåller dem, till exempel när man kommer till en ny bevakning från
-            // "Bevaka detta filter".
-            <details
-              open={!!(initial.inkluderaUngdom || initial.inkluderaStudent || initial.inkluderaSenior || initial.inkluderaKorttid)}
-              className="field-box rounded-xl border border-line bg-surface p-3"
-            >
-              <summary className="cursor-pointer text-sm font-medium text-muted">{t("specialQueues")}</summary>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <Check name="inkluderaUngdom" label={t("includeYouth")} checked={initial.inkluderaUngdom} />
-                <Check name="inkluderaStudent" label={t("includeStudent")} checked={initial.inkluderaStudent} />
-                <Check name="inkluderaSenior" label={t("includeSenior")} checked={initial.inkluderaSenior} />
-                <Check name="inkluderaKorttid" label={t("includeShortTerm")} checked={initial.inkluderaKorttid} />
-              </div>
-            </details>
+          {/* HomeQ lämnar inte ut balkong, hiss eller nyproduktion, och kryssrutor som
+              alltid ger noll träffar är värre än inga kryssrutor alls. */}
+          {info.hasAmenities && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Check name="balkong" label={t("balcony")} checked={initial.balkong} />
+              <Check name="hiss" label={t("elevator")} checked={initial.hiss} />
+              <Check name="nyproduktion" label={t("newBuildOnly")} checked={initial.nyproduktion} />
+            </div>
           )}
-          {extra}
         </FilterSection>
-      )}
+
+        {(info.hasSpecialQueues || extra) && (
+          <FilterSection icon={ListFilter} title={t("sections.listings")}>
+            {/* Boplats Väst märker inte ut specialköer i annonserna, så där finns inget att välja bort. */}
+            {info.hasSpecialQueues && (
+              // Utfälld när någon specialkö redan är vald – annars syns inte att filtret
+              // innehåller dem, till exempel när man kommer till en ny bevakning från
+              // "Bevaka detta filter".
+              <details
+                open={!!(initial.inkluderaUngdom || initial.inkluderaStudent || initial.inkluderaSenior || initial.inkluderaKorttid)}
+                className="field-box rounded-xl border border-line bg-surface p-3"
+              >
+                <summary className="cursor-pointer text-sm font-medium text-muted">{t("specialQueues")}</summary>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <Check name="inkluderaUngdom" label={t("includeYouth")} checked={initial.inkluderaUngdom} />
+                  <Check name="inkluderaStudent" label={t("includeStudent")} checked={initial.inkluderaStudent} />
+                  <Check name="inkluderaSenior" label={t("includeSenior")} checked={initial.inkluderaSenior} />
+                  <Check name="inkluderaKorttid" label={t("includeShortTerm")} checked={initial.inkluderaKorttid} />
+                </div>
+              </details>
+            )}
+            {extra}
+          </FilterSection>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Ett avsnitt i filtret: svag grön ton och en rubrik, så att fälten som hör ihop syns som en grupp. */
+/**
+ * Ett avsnitt i filtret: ram, lätt skugga och en egen rubrikrad, så att fälten som
+ * hör ihop syns som en grupp. Stilen ligger i globals.css (`.filter-section`).
+ */
 function FilterSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <section className="filter-section space-y-4 rounded-2xl p-4">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-accent">
-        <Icon className="size-4" aria-hidden /> {title}
+    <section className="filter-section rounded-2xl">
+      <h3 className="filter-section__head flex items-center gap-2 px-4 py-2.5 text-sm font-semibold">
+        <span className="grid size-6 place-items-center rounded-lg bg-accent-soft text-accent">
+          <Icon className="size-3.5" aria-hidden />
+        </span>
+        {title}
       </h3>
-      {children}
+      <div className="space-y-4 p-4">{children}</div>
     </section>
   );
 }

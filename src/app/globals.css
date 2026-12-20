@@ -34,8 +34,14 @@
   --accent-line-strong: #7cd3bd;
   /* Svag grön ton för grupper i formulär (filtrets avsnitt). Ljusare än
      accent-soft, så att valda kryssrutor och chips fortfarande syns mot den. */
-  --tint: #f3faf7;
-  --tint-line: #d6ede5;
+  --tint: #e5f3ee;
+  --tint-line: #b3dccd;
+  /* Ram runt fälten i en tonad grupp: tydligare än --line, som försvann mot tonen. */
+  --field-line: #bccbd6;
+  /* Lätt upphöjning för grupperna: ljuskant överst, mjuk skugga under. */
+  --section-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(15 23 42 / 0.05),
+    0 8px 18px -10px rgb(19 101 88 / 0.3);
+  --field-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
 
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
@@ -83,8 +89,12 @@
   --accent-soft: #12352d;
   --accent-line: #1d5548;
   --accent-line-strong: #27705d;
-  --tint: #162a2b;
-  --tint-line: #224440;
+  --tint: #18302f;
+  --tint-line: #2b5850;
+  --field-line: #3d4d5e;
+  --section-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3),
+    0 8px 18px -10px rgb(0 0 0 / 0.6);
+  --field-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 
   --danger: #fca5a5;
   --danger-soft: #2a1416;
@@ -140,8 +150,6 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
   --color-accent-line-strong: var(--accent-line-strong);
-  --color-tint: var(--tint);
-  --color-tint-line: var(--tint-line);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -362,6 +370,23 @@ input[type="radio"]:not(:disabled),
     height: 44px;
     transform: translate(-50%, -50%);
   }
+}
+
+/* En grupp i filtret (filter-fields.tsx). Fälten inuti får tydligare ram och en
+   liten skugga, så att de lyfter från tonen. Fokus och ikryssat behåller sina
+   egna färger – därav :not(...). */
+.filter-section {
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
+  box-shadow: var(--section-shadow);
+}
+.filter-section .input:not(:focus),
+.filter-section .field-box:not(label:has(:checked)) {
+  border-color: var(--field-line);
+}
+.filter-section .input:not(:focus),
+.filter-section .field-box {
+  box-shadow: var(--field-shadow);
 }
 
 @utility input {

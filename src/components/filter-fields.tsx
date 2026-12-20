@@ -186,7 +186,7 @@ export function FilterFields({
             // "Bevaka detta filter".
             <details
               open={!!(initial.inkluderaUngdom || initial.inkluderaStudent || initial.inkluderaSenior || initial.inkluderaKorttid)}
-              className="rounded-xl border border-line bg-surface p-3"
+              className="field-box rounded-xl border border-line bg-surface p-3"
             >
               <summary className="cursor-pointer text-sm font-medium text-muted">{t("specialQueues")}</summary>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -207,7 +207,7 @@ export function FilterFields({
 /** Ett avsnitt i filtret: svag grön ton och en rubrik, så att fälten som hör ihop syns som en grupp. */
 function FilterSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-tint-line bg-tint p-4">
+    <section className="filter-section space-y-4 rounded-2xl p-4">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-accent">
         <Icon className="size-4" aria-hidden /> {title}
       </h3>
@@ -306,7 +306,7 @@ function ChipPicker({
   const countOf = (name: string) => options.find((o) => o.name === name)?.count ?? 0;
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-2">
+    <div className="field-box rounded-xl border border-line bg-surface p-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {selected.map((s) => (
           <button
@@ -389,7 +389,7 @@ function Range({ label, name, min, max, step }: { label: string; name: string; m
 
 export function Check({ name, label, checked, description }: { name: string; label: string; checked?: boolean; description?: string }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm transition has-checked:border-accent-line-strong has-checked:bg-accent-soft">
+    <label className="field-box flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm transition has-checked:border-accent-line-strong has-checked:bg-accent-soft">
       <input type="checkbox" name={name} defaultChecked={!!checked} className="mt-0.5 size-4 accent-brand-600" />
       <span>
         <span className="font-medium">{label}</span>

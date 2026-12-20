@@ -225,3 +225,126 @@ export function areaOf(l: { kommun: string; stadsdel: string; gatuadress?: strin
 
 /** Alla kommuner som kan ge inlägg – för databasfrågan, innan reglerna prövas. */
 export const ALLOWED_KOMMUNER = Object.keys(RULES);
+
+/**
+ * Hur centralt en lägenhet ligger, från 0 (innerstaden) och utåt. Förslagen
+ * sorteras på det först: finns det en lägenhet i innerstaden går den före en
+ * med fler bilder i en förort. Spärrarna ovan gäller fortfarande – nivåerna
+ * avgör bara ordningen bland det som redan får visas.
+ *
+ * Nivåerna, ungefär:
+ * - 0 innerstaden
+ * - 1 precis utanför (Essingeöarna, Hammarbyhöjden, Johanneshov, Solna …)
+ * - 2 närförort (Bromma, söderort närmast stan, de närmaste kranskommunerna)
+ * - 3 längre ut
+ * - 4 kranskommuner längre bort
+ * - 5 allt annat som får visas
+ */
+export const TIER_COUNT = 6;
+const OUTSIDE_TIER = TIER_COUNT - 1;
+
+interface TierRule {
+  /** Nivå för stadsdelar som inte står i `districts`, och för hela kommunen. */
+  base: number;
+  /** Stadsdelarna per nivå. Index är nivån. */
+  districts?: string[][];
+}
+
+const TIERS: Record<string, TierRule> = {
+  Stockholm: {
+    base: 3,
+    districts: [
+      [
+        "Vasastaden", "Vasastan", "Norrmalm", "Östermalm", "Södermalm", "Kungsholmen", "Gamla Stan",
+        "Riddarholmen", "Skeppsholmen", "Djurgården", "Ladugårdsgärdet", "Gärdet", "Stadshagen",
+        "Fredhäll", "Kristineberg", "Marieberg", "Reimersholme", "Långholmen",
+      ],
+      [
+        "Lilla Essingen", "Stora Essingen", "Hammarbyhöjden", "Johanneshov", "Hammarby Sjöstad",
+        "Södra Hammarbyhamnen", "Hjorthagen", "Norra Djurgården", "Norra Djurgårdsstaden",
+        "Liljeholmen", "Gröndal", "Årsta", "Alvik", "Traneberg",
+      ],
+      [
+        "Aspudden", "Midsommarkransen", "Hägersten", "Hägerstensåsen", "Västertorp", "Enskede Gård",
+        "Gamla Enskede", "Enskededalen", "Enskedefältet", "Björkhagen", "Kärrtorp", "Gubbängen",
+        "Tallkrogen", "Svedmyra", "Bromma", "Abrahamsberg", "Äppelviken", "Höglandet", "Stora Mossen",
+        "Ulvsunda", "Mariehäll", "Smedslätten", "Ålsten", "Nockeby", "Olovslund", "Riksby",
+        "Åkeshov", "Åkeslund", "Beckomberga", "Eneby", "Norra Ängby", "Södra Ängby",
+      ],
+    ],
+  },
+  Solna: { base: 1 },
+  Sundbyberg: { base: 2 },
+  Lidingö: { base: 2 },
+  Nacka: { base: 2 },
+  Danderyd: { base: 3 },
+  Sollentuna: { base: 3 },
+  Täby: { base: 3 },
+  Tyresö: { base: 4 },
+  Ekerö: { base: 4 },
+  Vallentuna: { base: 4 },
+  Österåker: { base: 4 },
+  Värmdö: { base: 4 },
+  Vaxholm: { base: 4 },
+
+  Göteborg: {
+    base: 3,
+    districts: [
+      ["Centrum", "Inom Vallgraven", "Vasastaden", "Lorensberg", "Haga", "Linnéstaden", "Heden", "Stampen", "Olivedal", "Annedal", "Masthugget"],
+      [
+        "Johanneberg", "Guldheden", "Landala", "Stigberget", "Majorna", "Kungsladugård", "Gårda", "Bö",
+        "Lunden", "Örgryte", "Krokslätt", "Södra Älvstranden", "Eriksberg", "Lindholmen", "Kvillebäcken",
+        "Lundbyvassen", "Frihamnen", "Änggården", "Slottsskogen",
+      ],
+      ["Skår", "Kålltorp", "Torpa", "Kallebäck", "Härlanda", "Bagaregården", "Kärralund", "Sannegården"],
+    ],
+  },
+  Mölndal: { base: 2 },
+  Partille: { base: 3 },
+  Kungsbacka: { base: 4 },
+  Härryda: { base: 4 },
+  Lerum: { base: 4 },
+  Kungälv: { base: 4 },
+
+  Uppsala: {
+    base: 3,
+    districts: [
+      ["Centrum", "Fjärdingen", "Kåbo", "Luthagen", "Fålhagen", "Svartbäcken"],
+      ["Kungsängen", "Tiundaområdet", "Rosendal", "Ekeby", "Norby", "Salabacke", "Polacksbacken", "Ulleråker", "Börjetull"],
+      ["Sunnersta", "Ultuna", "Vårdsätra", "Gamla Uppsala", "Librobäck", "Löten", "Tunabackar", "Bergsbrunna", "Länna"],
+    ],
+  },
+  Knivsta: { base: 4 },
+  Enköping: { base: 4 },
+
+  Malmö: {
+    base: 3,
+    districts: [
+      ["Gamla Staden", "Innerstaden", "Centrum", "Davidshall", "Rönneholm", "Slottsstaden", "Västra Hamnen", "Nyhamnen"],
+      ["Ribersborg", "Fridhem", "Bellevue", "Limhamn", "Hyllie"],
+      ["Kulladal", "Djupadal", "Strandgården", "Sibbarp", "Husie"],
+    ],
+  },
+  // Lund är en stad för sig, med centrum och universitet; källorna skriver
+  // sällan stadsdel där, så hela kommunen får samma nivå.
+  Lund: { base: 1 },
+  Helsingborg: { base: 2, districts: [[], ["Centrum", "Norr", "Tågaborg", "Olympia"]] },
+  Burlöv: { base: 3 },
+  Lomma: { base: 3 },
+  Staffanstorp: { base: 3 },
+  Vellinge: { base: 3 },
+};
+
+const TIERS_BY_NORM = new Map(Object.entries(TIERS).map(([k, v]) => [norm(k), v]));
+
+/** Hur centralt annonsen ligger, 0 = innerstaden. Annonser som inte får visas alls har ingen nivå här. */
+export function tierOf(l: { kommun: string; stadsdel: string }): number {
+  const rule = TIERS_BY_NORM.get(norm(l.kommun).replace(/ (kommun|stad)$/, ""));
+  if (!rule) return OUTSIDE_TIER;
+  const district = norm(l.stadsdel ?? "");
+  if (district && rule.districts) {
+    const hit = rule.districts.findIndex((names) => names.some((n) => startsWithName(district, n)));
+    if (hit >= 0) return hit;
+  }
+  return rule.base;
+}

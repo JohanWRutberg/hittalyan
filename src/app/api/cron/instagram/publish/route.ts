@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { autoPublishDue } from "@/lib/instagram/posts";
+import { instagramTick } from "@/lib/instagram/posts";
 
 export const dynamic = "force-dynamic";
 /** Publiceringen hos Instagram tar 10–30 sekunder. */
@@ -12,14 +12,15 @@ function authorized(req: NextRequest) {
 }
 
 /**
- * Publicerar dagens Instagramförslag om ingen tagit ställning till det före
- * kl. 17 svensk tid. Anropas var 30:e minut av GitHub-jobbet (poll.yml) och en
- * gång om dagen av Vercels cron som reserv; före kl. 17 gör anropet ingenting.
+ * Skapar dagens Instagramplatser om de inte finns (från kl. 7 svensk tid) och
+ * publicerar den vars tid har kommit, om ingen redan publicerat eller stoppat
+ * den. Anropas var 30:e minut av GitHub-jobbet (poll.yml) och en gång om
+ * kvällen av Vercels cron som reserv. Oftast finns inget att göra.
  */
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    return NextResponse.json({ ok: true, ...(await autoPublishDue()) });
+    return NextResponse.json({ ok: true, ...(await instagramTick()) });
   } catch (err) {
     console.error("[instagram] automatisk publicering:", err);
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 500 });

@@ -558,12 +558,13 @@ trots att listan redan var tom på filter.
 sortering under ett namn, per kö. De notifierar inte och kräver därför inte Pro –
 notiserna är det Pro säljer. Sökningen sparas normaliserad (`normalizeSearch()`), så
 att den som gäller kan markeras oavsett parametrarnas ordning. De nås överst i det
-utfällda filtret och, från `sm` och uppåt, via "Sparade sökningar" i filtrets
+utfällda filtret, **ihopfällda bakom en egen rad** – utfällda tog de så mycket plats
+att det inte syntes var sökfälten började – och, från `sm` och uppåt, via "Sparade sökningar" i filtrets
 rubrikrad (hela ordet: "Sparade" bredvid "Filter" lästes som ett filter). På en
 telefon får rubrikraden inte plats med en knapp till utan att "Bevaka" krymper till
 en ikon, och under `lg` är knappen bara ikon och antal. Med formuläret ihopfällt
-fäller knappen ut en remsa; med formuläret utfällt scrollar den till listan överst
-i det. Att fälla ut formuläret stänger remsan, så att knappen inte byter utseende
+fäller knappen ut en remsa; med formuläret utfällt fäller den ut raden överst i
+det och scrollar dit. Att fälla ut formuläret stänger remsan, så att knappen inte byter utseende
 av sig själv. Att ta bort en sparad sökning kräver bekräftelse
 (`ConfirmDialog`) – krysset bredvid namnet är lätt att träffa av misstag. Att välja en sparad sökning fäller ihop formuläret: fälten läser filtren
 bara när de monteras.
@@ -614,43 +615,73 @@ som kodar id:t (kolonet i `stockholm:123`).
 
 ## Instagram
 
-Ett inlägg om dagen på @hittalyan med en ledig lägenhet: annonsens bilder och sist
-en slutbild. Koden ligger i `src/lib/instagram/`.
+Inlägg på @hittalyan med lediga lägenheter: annonsens bilder och sist en slutbild.
+Koden ligger i `src/lib/instagram/`.
 
-- **Ägaren får förslaget på morgonen, och det publiceras kl. 17 om hen inte gör
-  något.** Vercels cron (`/api/cron/instagram`, 06.30 UTC) väljer en annons och mailar
-  en förhandsvisning till `CONTACT_EMAIL`. Länken leder till `/instagram/<id>?t=<nyckel>`,
-  där texten går att ändra, en annan lägenhet går att välja, Publicera skickar inlägget
-  direkt och "Publicera inte i dag" stoppar det. Länken fungerar utan inloggning;
-  nyckeln i adressen är behörigheten. Allt sker med POST, så att mailtjänsters
-  förhämtning av länkar aldrig kan publicera något.
-- **Automatiskt kl. 17** (`autoPublishDue()`, `AUTO_PUBLISH_HOUR`, svensk tid även
-  sommartid): `/api/cron/instagram/publish` anropas var 30:e minut av GitHub-jobbet
-  och 16.30 UTC av Vercels cron som reserv, och gör ingenting före kl. 17. Bara
-  dagens förslag – inte de som tagits fram för hand – och bara om det fortfarande
-  väntar. Ägaren får ett mail med länken efteråt, eller med felet; ett misslyckat
-  förslag prövas inte igen av sig självt.
+- **Schemat** (`schedule.ts`, svensk tid även sommartid): Stockholm kl. 9 och 18
+  varje dag, övriga köer kl. 19 en dag i veckan – måndag Bo Väst, onsdag Bo Syd,
+  fredag Uppsala, söndag HomeQ. Varje tid är ett eget `InstagramPost` med `market`
+  och `slotAt`, och ett unikt index på paret gör att samma plats aldrig skapas två
+  gånger, hur många anrop som än kommer samtidigt.
+- **Ägaren får förslagen kl. 7** (`planToday()`): dagens platser skapas med fem
+  alternativ var (`options`), och ett mail med alla alternativ går till
+  `CONTACT_EMAIL`. Har en kö två platser samma dag delas dess bästa lägenheter ut
+  varannan, så att ingen lägenhet står på två platser. Mailet går bara ut när något
+  skapats – en kö utan lägenheter ger inte ett mail varje halvtimme, den nämns i
+  morgonens mail och platsen hoppas över.
+- **Granskningssidan** `/instagram/<id>?t=<nyckel>` – länken i mailet. Där väljs ett
+  av alternativen (`choose()`), "Föreslå nya" slumpar fram fem andra (`reroll()`),
+  texten går att ändra och spara, "Publicera nu" går ut direkt och "Publicera inte"
+  stoppar platsen. Länken fungerar utan inloggning; nyckeln i adressen är
+  behörigheten. Allt sker med POST, så att mailtjänsters förhämtning av länkar aldrig
+  kan publicera något.
+- **Gör ägaren ingenting publiceras alternativ 1 på sin tid** (`publishDue()`).
+  `instagramTick()` skapar dagens platser och publicerar det som är dags; båda
+  cron-endpointerna anropar den. GitHub-jobbet anropar `/api/cron/instagram/publish`
+  var 30:e minut, så ett inlägg går ut någon gång inom en halvtimme efter sin tid.
+  Vercels två cron (06.05 och 18.15 UTC) är reserver. Ett per anrop – publiceringen
+  tar upp till 30 sekunder. Har det valda alternativet tagits bort hos förmedlingen
+  tas nästa. En plats som inte publicerats sex timmar efter sin tid
+  (`LATE_PUBLISH_MS`) går ut i stället för att publiceras mitt i natten; en som
+  misslyckats går att pröva igen i ett dygn. Ägaren får ett mail efteråt, med länken
+  eller med felet.
 - **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden – hela
   kranskommuner och Skåne, men i Stockholm, Göteborg, Uppsala, Malmö och Helsingborg
   bara namngivna stadsdelar – och har dessutom en spärrlista per kommun med Polisens
-  utsatta områden. Spärrlistan ligger per kommun: Österåker har en Gottsunda. Är du
-  osäker på ett område, lägg det i spärrlistan.
+  utsatta områden (Tensta, Rinkeby och deras grannar står där). Spärrlistan ligger per
+  kommun: Österåker har en Gottsunda. Är du osäker på ett område, lägg det i
+  spärrlistan.
+- **Innerstaden först** (`tierOf()` i `areas.ts`). Varje kommun har nivåer från 0
+  (Vasastaden, Östermalm, Södermalm, Kungsholmen, Gamla stan …) och utåt (Essingeöarna,
+  Hammarbyhöjden, Johanneshov; sedan Bromma och söderort; sedan kranskommunerna). Samma
+  sak i Göteborg, Uppsala och Malmö. Nivån går före allt annat i urvalet: en
+  innerstadslägenhet med fyra bilder visas före en förortslägenhet med nio. Inom en
+  nivå avgör bilder, balkong och storlek (`scoreOf()`), och "Föreslå nya" slumpar inom
+  nivån i stället.
 - **Urvalet** (`select.ts`): inga specialköer, minst fyra bilder, äldre än
   `PUBLIC_DELAY_HOURS` (annars hade inlägget gått runt fördröjningen för utloggade)
-  och minst två dagar kvar att söka. Samma hus visas aldrig två gånger – förmedlingarna
-  lägger ofta ut tio likadana lägenheter på en adress. Regionerna (Stockholm,
-  Göteborg, Uppsala, Skåne) turas om, inte köerna: HomeQ finns i alla regioner.
-- **Fler förslag för hand.** Adminportalen har en knapp per region, och annonssidan
-  en "Föreslå på Instagram" för admin. Sådana förslag har `manual` satt: de hindrar
-  inte morgonens förslag och läggs undan först efter tre dagar, inte nästa morgon.
+  och minst två dagar kvar att söka. **En annons publiceras aldrig två gånger**: den
+  föreslås inte igen, och `publishPost()` vägrar om den redan är publicerad. Samma hus
+  visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
+  adress. Alternativ i ett inlägg som väntar är upptagna; alternativ som inte valdes
+  får komma tillbaka senare.
+- **Köns banderoll** i övre vänstra hörnet av första bilden (Stockholm, Bo Väst, Bo
+  Syd, Uppsala, HomeQ). Text går inte att rita på Vercel – funktionerna har inga
+  typsnitt – så banderollerna ritas i förväg av `node scripts/instagram/banners.mjs`
+  till `banners.generated.ts`. Kör om skriptet i stället för att redigera filen.
+- **Fler förslag för hand.** Adminportalen har en knapp per kö, och annonssidan en
+  "Föreslå på Instagram" för admin. Sådana förslag har `manual` satt och saknar
+  `slotAt`: de publiceras bara när någon klickar, och läggs undan efter tre dagar.
   Annonssidan säger också om annonsen inte klarar reglerna eller redan föreslagits.
 - **Länk i bio.** Länkar i inläggstexter går inte att klicka på. Profilens länk ska
   peka på `https://www.hittalyan.se/instagram`, som listar de publicerade inläggen och
   leder vidare till varje annons.
-- **Bilderna** görs kvadratiska av `/api/instagram/bild/<inlägg>/<n>.jpg` (sharp): hela
-  fotot på en suddig kopia av sig själv. Instagram hämtar dem själv vid publiceringen,
-  så det går inte att publicera från localhost. Routen tar bara bilder som står på ett
-  inlägg, aldrig en adress utifrån. Slutbilden `public/instagram/slutbild.jpg` ritas av
+- **Bilderna** görs kvadratiska av `/api/instagram/bild/<inlägg>/<n>.jpg?l=<annons>`
+  (sharp): hela fotot på en suddig kopia av sig själv. Instagram hämtar dem själv vid
+  publiceringen, så det går inte att publicera från localhost. Routen tar bara bilder
+  som står på ett inlägg, aldrig en adress utifrån. `?l=` måste vara den valda
+  lägenheten: bilderna cachas ett dygn, och utan den hade ett byte av alternativ
+  visat – och publicerat – förra lägenhetens bilder. Slutbilden `public/instagram/slutbild.jpg` ritas av
   `node scripts/instagram/slutbild.mjs` – kör om skriptet i stället för att redigera den.
 - **Bilderna kontrolleras före publiceringen** (`checkImages()` i `graph.ts`): vi hämtar
   varje bild själva först. Kan Instagram inte hämta en bild svarar den bara "Det gick
@@ -807,7 +838,7 @@ secreten `CRON_SECRET`, och `APP_URL` där ska vara `https://www.hittalyan.se`) 
 `RESEND_API_KEY` (utan den loggas mailen bara i konsolen, vilket är praktiskt lokalt) ·
 `NEXT_PUBLIC_GA_ID` (tom = ingen mätning och ingen cookiebanner) ·
 `CONTACT_EMAIL` (dit kontaktformuläret går, standard hittalyanse@gmail.com, och dit
-dagens Instagramförslag mailas) · `INSTAGRAM_ACCESS_TOKEN` och `INSTAGRAM_USER_ID` (se Instagram). Dit går också
+dagens Instagramförslag mailas kl. 7) · `INSTAGRAM_ACCESS_TOKEN` och `INSTAGRAM_USER_ID` (se Instagram). Dit går också
 ett kort mail om varje nytt konto (`databaseHooks.user.create.after`) och varje köp i
 kassan (`purchaseNotice()` i webhooken), via `sendOwnerNotice()`. Förnyelser och planbyten
 i kundportalen ger inget mail. Utskicket görs med `after()` och kastar aldrig: ett mail

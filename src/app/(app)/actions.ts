@@ -13,8 +13,9 @@ import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
 import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
-import { proposeExtra, reviewPath } from "@/lib/instagram/posts";
-import { REGIONS, REGION_NAME, type Region } from "@/lib/instagram/areas";
+import { proposeManual, reviewPath } from "@/lib/instagram/posts";
+import { MARKET_LABEL } from "@/lib/instagram/schedule";
+import { MARKETS, type Market } from "@/lib/markets";
 
 export type ActionState = { error?: string; ok?: boolean; summary?: string } | undefined;
 
@@ -175,19 +176,19 @@ export async function adminSetPlan(userId: string, plan: "free" | "pro", months:
 }
 
 /**
- * Ett Instagramförslag utöver dagens: bästa annonsen i en region, eller en
+ * Ett Instagramförslag utöver schemat: fem alternativ i en kö, eller en
  * bestämd annons från annonssidan. Skickar vidare till granskningssidan.
  */
 export async function adminProposeInstagram(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
-  const given = String(form.get("region") ?? "");
-  const region = (REGIONS as readonly string[]).includes(given) ? (given as Region) : undefined;
+  const given = String(form.get("market") ?? "");
+  const market = (MARKETS as readonly string[]).includes(given) ? (given as Market) : undefined;
   const listingId = String(form.get("listingId") ?? "") || undefined;
-  if (!region && !listingId) return { error: "Ingen region vald." };
-  const post = await proposeExtra({ region, listingId });
+  if (!market && !listingId) return { error: "Ingen kö vald." };
+  const post = await proposeManual({ market, listingId });
   if (!post) {
     const t = await getTranslations("admin.instagram");
-    return { error: listingId ? t("notEligible") : t("noneInRegion", { region: REGION_NAME[region!] }) };
+    return { error: listingId ? t("notEligible") : t("noneInMarket", { market: MARKET_LABEL[market!] }) };
   }
   revalidatePath("/admin");
   redirect(reviewPath(post));

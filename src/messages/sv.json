@@ -764,7 +764,7 @@
     "instagram": {
       "title": "Instagram",
       "lead": "Senaste förslagen. Granska härifrån om mailet inte kommit fram.",
-      "none": "Inga förslag än. Cron tar fram ett varje morgon kl. 07.30.",
+      "none": "Inga förslag än. Cron tar fram dagens förslag varje morgon kl. 07.00.",
       "review": "Granska",
       "open": "Öppna på Instagram",
       "status": {
@@ -778,7 +778,7 @@
       "propose": "Nytt förslag:",
       "proposing": "Tar fram förslag …",
       "proposeListing": "Föreslå på Instagram",
-      "noneInRegion": "Inga lämpliga annonser i {region} just nu.",
+      "noneInMarket": "Inga lämpliga annonser i {market} just nu.",
       "notEligible": "Kan inte visas på Instagram: området, antalet bilder, sista dagen eller kön stämmer inte med reglerna.",
       "alreadyProposed": "Redan föreslagen på Instagram ({status})."
     }

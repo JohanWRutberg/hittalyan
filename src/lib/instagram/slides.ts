@@ -29,7 +29,11 @@ export async function fetchImage(url: string): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer());
 }
 
-export async function renderPhoto(source: Buffer): Promise<Buffer> {
+/**
+ * Gör fotot kvadratiskt. Med `banner` läggs en färdigritad PNG i övre vänstra
+ * hörnet – köns banderoll på inläggets första bild (`banners.generated.ts`).
+ */
+export async function renderPhoto(source: Buffer, banner?: Buffer): Promise<Buffer> {
   // rotate() utan vinkel följer EXIF, så att telefonfoton inte hamnar på sidan.
   const photo = sharp(source, { failOn: "none" }).rotate();
   const [background, foreground] = await Promise.all([
@@ -37,7 +41,7 @@ export async function renderPhoto(source: Buffer): Promise<Buffer> {
     photo.clone().resize(SLIDE_SIZE, SLIDE_SIZE, { fit: "inside" }).toBuffer(),
   ]);
   return sharp(background)
-    .composite([{ input: foreground, gravity: "center" }])
+    .composite([{ input: foreground, gravity: "center" }, ...(banner ? [{ input: banner, top: 0, left: 0 }] : [])])
     .jpeg({ quality: 88, mozjpeg: true })
     .toBuffer();
 }

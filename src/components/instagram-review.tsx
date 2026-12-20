@@ -1,11 +1,23 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import { Ban, ExternalLink, Send, Shuffle } from "lucide-react";
+import { Ban, Check, ExternalLink, Save, Send, Shuffle } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
-import { publishAction, skipAction, swapAction } from "@/app/(app)/instagram/[id]/actions";
+import { chooseAction, publishAction, rerollAction, skipAction } from "@/app/(app)/instagram/[id]/actions";
 
-/** Texten går att ändra innan den publiceras. Publiceringen tar 10–30 sekunder. */
+function postForm(id: string, token: string, extra: Record<string, string> = {}) {
+  const form = new FormData();
+  form.set("id", id);
+  form.set("t", token);
+  for (const [k, v] of Object.entries(extra)) form.set(k, v);
+  return form;
+}
+
+/**
+ * Texten går att ändra innan den publiceras. "Spara texten" behåller ändringen
+ * till den automatiska publiceringen; "Publicera nu" går ut direkt och tar
+ * 10–30 sekunder.
+ */
 export function PublishForm({ id, token, caption }: { id: string; token: string; caption: string }) {
   const [state, action, pending] = useActionState(publishAction, undefined);
   usePageLoading(pending, "Publicerar på Instagram");
@@ -32,18 +44,21 @@ export function PublishForm({ id, token, caption }: { id: string; token: string;
         className="w-full rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed"
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} className="btn-primary">
-          <Send className="size-4" /> {pending ? "Publicerar …" : "Publicera på Instagram"}
+        <button type="submit" name="intent" value="publish" disabled={pending} className="btn-primary">
+          <Send className="size-4" /> {pending ? "Publicerar …" : "Publicera nu"}
         </button>
-        <SwapButton id={id} token={token} label="Föreslå en annan" />
+        <button type="submit" name="intent" value="save" disabled={pending} className="btn-ghost">
+          <Save className="size-4" /> Spara texten
+        </button>
         <SkipButton id={id} token={token} />
       </div>
+      {state?.saved && <p className="text-sm text-accent">Texten är sparad.</p>}
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}
     </form>
   );
 }
 
-/** Stoppar förslaget utan att ta fram ett nytt. */
+/** Stoppar inlägget utan att ta fram ett nytt. */
 function SkipButton({ id, token }: { id: string; token: string }) {
   const [pending, start] = useTransition();
   usePageLoading(pending, "Stoppar inlägget");
@@ -53,36 +68,38 @@ function SkipButton({ id, token }: { id: string; token: string }) {
       disabled={pending}
       className="btn-ghost text-muted"
       onClick={() => {
-        if (!confirm("Stoppa dagens inlägg? Lägenheten föreslås inte igen.")) return;
-        const form = new FormData();
-        form.set("id", id);
-        form.set("t", token);
-        start(() => skipAction(form));
+        if (!confirm("Stoppa inlägget? Inget publiceras på den här tiden.")) return;
+        start(() => skipAction(postForm(id, token)));
       }}
     >
-      <Ban className="size-4" /> Publicera inte i dag
+      <Ban className="size-4" /> Publicera inte
     </button>
   );
 }
 
-/** Byter förslaget mot en vald annons, eller nästa i turordningen utan `listingId`. */
-export function SwapButton({ id, token, listingId, label }: { id: string; token: string; listingId?: string; label: string }) {
+/** Gör ett av alternativen till det som publiceras. */
+export function ChooseButton({ id, token, listingId }: { id: string; token: string; listingId: string }) {
   const [pending, start] = useTransition();
   usePageLoading(pending, "Byter lägenhet");
   return (
     <button
       type="button"
       disabled={pending}
-      className="btn-ghost"
-      onClick={() => {
-        const form = new FormData();
-        form.set("id", id);
-        form.set("t", token);
-        if (listingId) form.set("listingId", listingId);
-        start(() => swapAction(form));
-      }}
+      className="btn-ghost shrink-0 px-3 py-1.5 text-sm"
+      onClick={() => start(() => chooseAction(postForm(id, token, { listingId })))}
     >
-      <Shuffle className="size-4" /> {label}
+      <Check className="size-4" /> Välj<span className="hidden sm:inline"> den här</span>
+    </button>
+  );
+}
+
+/** Fem nya alternativ i stället för de nuvarande. */
+export function RerollButton({ id, token }: { id: string; token: string }) {
+  const [pending, start] = useTransition();
+  usePageLoading(pending, "Tar fram nya förslag");
+  return (
+    <button type="button" disabled={pending} className="btn-ghost" onClick={() => start(() => rerollAction(postForm(id, token)))}>
+      <Shuffle className="size-4" /> Föreslå nya
     </button>
   );
 }

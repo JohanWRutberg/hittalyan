@@ -764,7 +764,7 @@
     "instagram": {
       "title": "Instagram",
       "lead": "Latest proposals. Review from here if the email didn't arrive.",
-      "none": "No proposals yet. Cron makes one every morning at 07:30.",
+      "none": "No proposals yet. Cron makes the day’s proposals every morning at 07:00.",
       "review": "Review",
       "open": "Open on Instagram",
       "status": {
@@ -778,7 +778,7 @@
       "propose": "New proposal:",
       "proposing": "Finding a proposal …",
       "proposeListing": "Propose for Instagram",
-      "noneInRegion": "No suitable listings in {region} right now.",
+      "noneInMarket": "No suitable listings in {market} right now.",
       "notEligible": "Can't be shown on Instagram: the area, number of photos, last day or queue doesn't meet the rules.",
       "alreadyProposed": "Already proposed for Instagram ({status})."
     }

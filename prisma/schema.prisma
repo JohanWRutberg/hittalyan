@@ -332,10 +332,21 @@ model SearchPreset {
 /// via länken i förhandsmailet (se src/lib/instagram/).
 model InstagramPost {
   id          String    @id @default(cuid())
-  /// Annonsens id. Ingen relation: annonser städas bort efter 90 dagar, men vad
-  /// som redan postats ska vi minnas, så att samma lägenhet inte föreslås igen.
-  listingId   String    @unique
-  /// stockholm | goteborg | uppsala | skane – regionerna turas om.
+  /// Den valda annonsen, alltså den som publiceras. Ingen relation: annonser
+  /// städas bort efter 90 dagar, men vad som redan postats ska vi minnas, så att
+  /// samma lägenhet aldrig publiceras igen. Inte unik: en annons som föreslagits
+  /// men inte valts får komma tillbaka som förslag en annan dag.
+  listingId   String
+  /// Alternativen ägaren får välja mellan, bäst först. Väljer hen inget
+  /// publiceras det första. `listingId` är alltid ett av dem.
+  options     String[]  @default([])
+  /// Kön inlägget hör till: stockholm | vast | syd | uppsala | homeq. Styr
+  /// schemat och bannern på första bilden.
+  market      String?
+  /// När inlägget publiceras av sig självt, om ägaren inte gjort något. Tomt för
+  /// förslag som tagits fram för hand: de publiceras aldrig av sig själva.
+  slotAt      DateTime?
+  /// stockholm | goteborg | uppsala | skane – avgör hashtaggarna i texten.
   region      String
   /// pending | publishing | published | rejected | expired | failed
   status      String    @default("pending")
@@ -345,8 +356,7 @@ model InstagramPost {
   images      String[]
   /// Hemlig nyckel i godkännandelänken. Länken fungerar utan inloggning.
   token       String
-  /// Framtaget för hand i adminportalen, utöver dagens förslag. Ett sådant
-  /// hindrar inte morgonens förslag och läggs inte undan av det.
+  /// Framtaget för hand i adminportalen eller på annonssidan, utöver schemat.
   manual      Boolean   @default(false)
   createdAt   DateTime  @default(now())
   decidedAt   DateTime?
@@ -356,4 +366,7 @@ model InstagramPost {
   error       String?
 
   @@index([status, createdAt])
+  @@index([listingId])
+  /// En plats i schemat skapas en gång, även om två anrop kommer samtidigt.
+  @@unique([market, slotAt])
 }

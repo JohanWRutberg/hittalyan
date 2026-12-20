@@ -1,42 +1,32 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import type { InstagramPost } from "@/generated/prisma/client";
+import type { InstagramPost, Listing } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { DAY_MS, formatKr } from "@/lib/format";
 import { sendOwnerMail, sendOwnerNotice } from "@/lib/notify";
+import { MARKETS, type Market } from "@/lib/markets";
 import { captionOf, headlineOf } from "./caption";
 import { publishCarousel } from "./graph";
-import { MAX_PHOTOS, candidates, pickListing, type Candidate } from "./select";
-import type { Region } from "./areas";
+import { areaOf, type Region } from "./areas";
+import { MAX_PHOTOS, addressKey, candidates, ranked, type Candidate } from "./select";
+import {
+  LATE_CREATE_MS,
+  LATE_PUBLISH_MS,
+  MARKET_LABEL,
+  OPTIONS_PER_POST,
+  PROPOSAL_HOUR,
+  slotWhen,
+  slotsOn,
+  stockholmClock,
+  type Slot,
+} from "./schedule";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-/** Ett förslag som ingen tagit ställning till gäller i knappt ett dygn. */
-const PENDING_HOURS = 20;
-/** Förslag som tagits fram för hand får ligga kvar längre, men inte för evigt. */
+/** Förslag som tagits fram för hand får ligga kvar ett tag, men inte för evigt. */
 const MANUAL_PENDING_DAYS = 3;
-/**
- * Dagens förslag publiceras av sig självt från den här timmen (svensk tid), om
- * ägaren inte publicerat, bytt eller stoppat det före dess.
- */
-export const AUTO_PUBLISH_HOUR = 17;
 
-/** Datum och timme i Sverige. Servern kör i UTC, och sommartiden flyttar timmen. */
-function stockholmClock(d: Date) {
-  const parts = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Stockholm",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(d);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return { day: `${part("year")}-${part("month")}-${part("day")}`, hour: Number(part("hour")) };
-}
-
-/** Dagens förslag publiceras automatiskt i kväll, om ingen hinner före. */
-export function autoPublishesToday(p: Pick<InstagramPost, "status" | "manual" | "createdAt">, now = new Date()): boolean {
-  return p.status === "pending" && !p.manual && stockholmClock(p.createdAt).day === stockholmClock(now).day;
-}
+/** Inlägg som fortfarande går att ändra och publicera. */
+const OPEN = ["pending", "failed"];
 
 /** Sidan där förslaget granskas och publiceras. Länken i mailet går hit. */
 export const reviewPath = (p: Pick<InstagramPost, "id" | "token">) =>
@@ -46,10 +36,16 @@ export const reviewUrl = (p: Pick<InstagramPost, "id" | "token">) => `${appUrl}$
 /**
  * Bilderna i den ordning Instagram ska visa dem: annonsens foton, gjorda
  * kvadratiska av vår egen route, och sist slutbilden.
+ *
+ * Annonsen står i adressen (`?l=`). Bilderna cachas ett dygn, både i
+ * webbläsaren och i Vercels CDN, och utan den hade ett byte av lägenhet visat
+ * – och publicerat – den förra lägenhetens bilder.
  */
-export function slideUrls(p: Pick<InstagramPost, "id" | "images">): string[] {
-  return [...p.images.map((_, i) => `${appUrl}/api/instagram/bild/${p.id}/${i}.jpg`), `${appUrl}/instagram/slutbild.jpg`];
+export function slidePaths(p: Pick<InstagramPost, "id" | "images" | "listingId">): string[] {
+  const l = encodeURIComponent(p.listingId);
+  return [...p.images.map((_, i) => `/api/instagram/bild/${p.id}/${i}.jpg?l=${l}`), "/instagram/slutbild.jpg"];
 }
+export const slideUrls = (p: Pick<InstagramPost, "id" | "images" | "listingId">) => slidePaths(p).map((s) => `${appUrl}${s}`);
 
 /** Godkännandelänken fungerar utan inloggning, så nyckeln jämförs i konstant tid. */
 export function tokenMatches(post: Pick<InstagramPost, "token">, given: string | null | undefined): boolean {
@@ -62,174 +58,212 @@ export function tokenMatches(post: Pick<InstagramPost, "token">, given: string |
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Sparar ett förslag. Utan kandidat väljs dagens annons enligt turordningen. */
-async function createPost(chosen?: Candidate, manual = false): Promise<InstagramPost | null> {
-  const pick = chosen ?? (await pickListing());
-  if (!pick) return null;
-  const { listing, region } = pick;
+/** Det som följer med den valda lägenheten: bilder, text och region. */
+function contentOf(listing: Listing, region: Region) {
+  return { listingId: listing.id, region, caption: captionOf(listing, region), images: listing.images.slice(0, MAX_PHOTOS) };
+}
+
+async function createPost(options: Candidate[], extra: { market: Market; slotAt?: Date; manual: boolean }): Promise<InstagramPost> {
+  const [first] = options;
   return prisma.instagramPost.create({
     data: {
-      listingId: listing.id,
-      region,
-      caption: captionOf(listing, region),
-      images: listing.images.slice(0, MAX_PHOTOS),
+      ...contentOf(first.listing, first.region),
+      options: options.map((c) => c.listing.id),
+      market: extra.market,
+      slotAt: extra.slotAt ?? null,
+      manual: extra.manual,
       token: randomBytes(24).toString("base64url"),
-      manual,
     },
   });
 }
 
-async function sendPreview(post: InstagramPost, headline: string) {
+/** Unikt index som slog till: ett annat anrop hann skapa platsen först. */
+const isDuplicate = (err: unknown) => (err as { code?: string }).code === "P2002";
+
+// ---------------------------------------------------------------------------
+// Dagens platser
+// ---------------------------------------------------------------------------
+
+interface Planned {
+  post: InstagramPost;
+  options: Candidate[];
+}
+
+/**
+ * Skapar dagens inlägg enligt schemat (`SCHEDULE`), med fem alternativ var, och
+ * mailar dem till ägaren. Görs från kl. 7 svensk tid; en plats som redan finns
+ * skapas inte igen (unikt index på kö och tid), så det spelar ingen roll hur
+ * många gånger cron anropar.
+ *
+ * Har en kö två platser samma dag (Stockholm kl. 9 och 18) delas dess bästa
+ * lägenheter ut varannan, så att båda får bra alternativ och inget alternativ
+ * står på två platser.
+ */
+export async function planToday(now = new Date()) {
+  if (stockholmClock(now).hour < PROPOSAL_HOUR) return { status: "early" as const };
+  const slots = slotsOn(now).filter((s) => now.getTime() <= s.at.getTime() + LATE_CREATE_MS);
+  if (slots.length === 0) return { status: "none" as const };
+
+  const existing = await prisma.instagramPost.findMany({
+    where: { OR: slots.map((s) => ({ market: s.market, slotAt: s.at })) },
+    select: { market: true, slotAt: true },
+  });
+  const has = new Set(existing.map((p) => `${p.market}|${p.slotAt?.getTime()}`));
+  const missing = slots.filter((s) => !has.has(`${s.market}|${s.at.getTime()}`));
+  if (missing.length === 0) return { status: "planned" as const, created: 0 };
+
+  const planned: Planned[] = [];
+  const empty: Slot[] = [];
+  // En kö i taget, så att nästa kös urval ser vad som redan står som alternativ.
+  for (const market of MARKETS) {
+    const mine = missing.filter((s) => s.market === market);
+    if (mine.length === 0) continue;
+    const list = await candidates(now, { market });
+    for (const [i, slot] of mine.entries()) {
+      const options = list.filter((_, k) => k % mine.length === i).slice(0, OPTIONS_PER_POST);
+      if (options.length === 0) {
+        empty.push(slot);
+        continue;
+      }
+      try {
+        planned.push({ post: await createPost(options, { market, slotAt: slot.at, manual: false }), options });
+      } catch (err) {
+        if (!isDuplicate(err)) throw err;
+      }
+    }
+  }
+
+  // Mailet går bara ut när något faktiskt skapats. Annars hade en kö utan
+  // lägenheter gett ett mail varje halvtimme.
+  if (planned.length === 0) return { status: "planned" as const, created: 0, empty: empty.length };
+  const mail = await sendPlanMail(planned, empty, now);
+  return {
+    status: "planned" as const,
+    created: planned.length,
+    empty: empty.length,
+    posts: planned.map(({ post }) => ({ id: post.id, market: post.market, slotAt: post.slotAt })),
+    mailed: mail.ok,
+    mailError: mail.error,
+  };
+}
+
+function optionHtml(c: Candidate, n: number) {
+  const l = c.listing;
+  const facts = [
+    l.stadsdel || l.kommun,
+    l.antalRum != null ? `${l.antalRum} rum` : null,
+    l.yta != null ? `${l.yta} m²` : null,
+    l.hyra != null ? `${formatKr(l.hyra)}/mån` : null,
+    l.balkong ? "balkong" : null,
+    l.nyproduktion ? "nyproduktion" : null,
+  ].filter(Boolean);
+  return `<tr>
+  <td style="padding:8px 0;vertical-align:top;width:96px"><img src="${escapeHtml(l.images[0])}" alt="" width="88" height="88" style="width:88px;height:88px;object-fit:cover;border-radius:8px;display:block" /></td>
+  <td style="padding:8px 0 8px 12px;vertical-align:top;font-size:14px;line-height:1.45">
+    <strong>${n}. ${escapeHtml(headlineOf(l))}</strong>${n === 1 ? ` <span style="font-size:12px;color:#157e6c;font-weight:600">publiceras om du inte väljer</span>` : ""}<br />
+    <span style="color:#64748b">${escapeHtml(facts.join(" · "))} · ${l.images.length} bilder</span>
+  </td>
+</tr>`;
+}
+
+async function sendPlanMail(planned: Planned[], empty: Slot[], now: Date) {
+  const sections = planned
+    .map(({ post, options }) => {
+      const when = post.slotAt && post.slotAt.getTime() > now.getTime() ? slotWhen(post.slotAt, now) : "strax";
+      return `<div style="background:#fff;border-radius:16px;padding:24px;margin:0 0 16px;box-shadow:0 1px 3px rgba(15,23,42,.08)">
+  <p style="margin:0 0 4px;font-size:13px;color:#64748b">${escapeHtml(MARKET_LABEL[post.market as Market] ?? post.market ?? "")}</p>
+  <h2 style="margin:0 0 8px;font-size:18px">Publiceras ${escapeHtml(when)}</h2>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">${options.map((c, i) => optionHtml(c, i + 1)).join("")}</table>
+  <p style="margin:16px 0 0"><a href="${escapeHtml(reviewUrl(post))}" style="display:inline-block;background:#157e6c;color:#fff;font-weight:600;padding:12px 20px;border-radius:10px;text-decoration:none">Välj lägenhet och granska</a></p>
+</div>`;
+    })
+    .join("");
+  const emptyNote = empty.length
+    ? `<p style="margin:0 0 16px;font-size:13px;color:#64748b">Inga lägenheter som klarar reglerna i dag: ${escapeHtml(
+        empty.map((s) => `${MARKET_LABEL[s.market]} ${slotWhen(s.at, now)}`).join(", "),
+      )}. De platserna hoppas över.</p>`
+    : "";
   const html = `<!doctype html>
 <html lang="sv"><body style="margin:0;background:#f4f8fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
   <div style="max-width:600px;margin:0 auto;padding:32px 16px">
-    <div style="background:#fff;border-radius:16px;padding:24px;box-shadow:0 1px 3px rgba(15,23,42,.08)">
-      <p style="margin:0 0 4px;font-size:13px;color:#64748b">Dagens förslag till Instagram</p>
-      <h1 style="margin:0 0 16px;font-size:20px">${escapeHtml(headline)}</h1>
-      <img src="${escapeHtml(post.images[0])}" alt="" width="552" style="width:100%;height:auto;border-radius:12px;display:block" />
-      <p style="margin:16px 0 0;font-size:13px;color:#64748b">${post.images.length} bilder och slutbilden.</p>
-      <pre style="margin:12px 0 0;padding:14px;background:#f1f5f9;border-radius:10px;white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.5">${escapeHtml(post.caption)}</pre>
-      <p style="margin:20px 0 0"><a href="${escapeHtml(reviewUrl(post))}" style="display:inline-block;background:#157e6c;color:#fff;font-weight:600;padding:12px 20px;border-radius:10px;text-decoration:none">Granska och publicera</a></p>
-      <p style="margin:12px 0 0;font-size:13px;color:#64748b">Gör du ingenting publiceras inlägget automatiskt i dag kl. ${AUTO_PUBLISH_HOUR}.00. På sidan kan du publicera direkt, ändra texten, välja en annan lägenhet eller stoppa dagens inlägg.</p>
-    </div>
+    <h1 style="margin:0 0 6px;font-size:20px">Dagens förslag till Instagram</h1>
+    <p style="margin:0 0 20px;font-size:14px;color:#64748b;line-height:1.5">Gör du ingenting publiceras alternativ 1 på sin tid. På sidan kan du välja ett annat alternativ, slumpa fram nya, ändra texten, publicera direkt eller stoppa inlägget.</p>
+    ${emptyNote}${sections}
   </div>
 </body></html>`;
-  return sendOwnerMail(`Instagram: ${headline}`, html, `${headline}\n\n${post.caption}\n\n${reviewUrl(post)}`);
+  const text = planned
+    .map(({ post, options }) =>
+      [
+        `${MARKET_LABEL[post.market as Market] ?? post.market} – ${post.slotAt ? slotWhen(post.slotAt, now) : ""}`,
+        ...options.map((c, i) => `${i + 1}. ${headlineOf(c.listing)}`),
+        reviewUrl(post),
+      ].join("\n"),
+    )
+    .join("\n\n");
+  const subject =
+    planned.length === 1
+      ? `Instagram: ${MARKET_LABEL[planned[0].post.market as Market] ?? ""} ${planned[0].post.slotAt ? slotWhen(planned[0].post.slotAt, now) : ""}`
+      : `Instagram: ${planned.length} inlägg i dag`;
+  return sendOwnerMail(subject.trim(), html, text);
 }
 
+// ---------------------------------------------------------------------------
+// Publicering på utsatt tid
+// ---------------------------------------------------------------------------
+
 /**
- * Dagens förslag: väljer en annons, sparar inlägget som väntande och mailar
- * förhandsvisningen. Gamla förslag som ingen svarat på läggs undan, så att det
- * bara finns ett att ta ställning till. Körs av cron en gång om dagen.
+ * Publicerar det inlägg vars tid har kommit, om ingen redan publicerat eller
+ * stoppat det. Ett per anrop – publiceringen tar 10–30 sekunder och funktionen
+ * har 60. Två platser som råkar vara förfallna samtidigt tas i nästa anrop.
+ *
+ * Gamla förslag läggs undan först: en plats som inte hunnit publiceras inom
+ * `LATE_PUBLISH_MS` går inte ut mitt i natten, och förslag tagna för hand får
+ * ligga i `MANUAL_PENDING_DAYS` dagar. En plats vars publicering misslyckades
+ * går att pröva igen i ett dygn; därefter läggs den också undan, annars hade
+ * dess alternativ varit upptagna för alltid.
  */
-export async function proposeDailyPost(now = new Date()) {
-  const fresh = new Date(now.getTime() - PENDING_HOURS * 3_600_000);
-  const waiting = await prisma.instagramPost.findFirst({ where: { status: "pending", manual: false, createdAt: { gte: fresh } } });
-  if (waiting) return { status: "waiting" as const, postId: waiting.id };
-  // Förslag tagna för hand får ligga kvar några dagar: de är ofta tänkta att
-  // publiceras utspritt, och en annons som lagts undan föreslås aldrig igen.
-  const manualCutoff = new Date(now.getTime() - MANUAL_PENDING_DAYS * 24 * 3_600_000);
+export async function publishDue(now = new Date()) {
+  const t = now.getTime();
   await prisma.instagramPost.updateMany({
-    where: { status: "pending", OR: [{ manual: false }, { createdAt: { lt: manualCutoff } }] },
+    where: {
+      OR: [
+        { status: "pending", slotAt: { lt: new Date(t - LATE_PUBLISH_MS) } },
+        { status: "failed", slotAt: { lt: new Date(t - DAY_MS) } },
+        { status: { in: OPEN }, manual: true, createdAt: { lt: new Date(t - MANUAL_PENDING_DAYS * DAY_MS) } },
+      ],
+    },
     data: { status: "expired", decidedAt: now },
   });
 
-  const post = await createPost();
-  if (!post) return { status: "none" as const };
-  const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
-  const mail = await sendPreview(post, listing ? headlineOf(listing) : post.listingId);
-  return { status: "proposed" as const, postId: post.id, listingId: post.listingId, mailed: mail.ok, mailError: mail.error };
-}
-
-/**
- * Ett förslag utöver dagens, framtaget i adminportalen: den bästa annonsen i en
- * region, eller en bestämd annons. Ingen förhandsvisning mailas – den som tar
- * fram förslaget skickas direkt till granskningssidan.
- */
-export async function proposeExtra(choice: { region?: Region; listingId?: string }): Promise<InstagramPost | null> {
-  let chosen: Candidate | undefined;
-  if (choice.listingId) chosen = await eligibleCandidate(choice.listingId);
-  else if (choice.region) chosen = (await candidates()).find((c) => c.region === choice.region);
-  return chosen ? createPost(chosen, true) : null;
-}
-
-/** Annonsen som kandidat, om den får visas på Instagram enligt samma regler som urvalet. */
-export async function eligibleCandidate(listingId: string): Promise<Candidate | undefined> {
-  return (await candidates(new Date(), { allDoors: true })).find((c) => c.listing.id === listingId);
-}
-
-/**
- * Andra annonser att välja bland på granskningssidan: de bästa i varje region
- * först, så att valet inte bara blir fem lägenheter i samma kommun. Området som
- * redan föreslås hoppas över – där är det oftast samma nybygge med en annan dörr.
- */
-export async function alternatives(current?: { kommun: string; stadsdel: string } | null, count = 5): Promise<Candidate[]> {
-  const sameArea = (c: Candidate) =>
-    !!current && c.listing.kommun === current.kommun && c.listing.stadsdel === current.stadsdel;
-  const all = (await candidates()).filter((c) => !sameArea(c));
-  const picked: Candidate[] = [];
-  const regions = new Set<string>();
-  const areas = new Set<string>();
-  const take = (c: Candidate) => {
-    picked.push(c);
-    regions.add(c.region);
-    areas.add(`${c.listing.kommun}|${c.listing.stadsdel}`);
-  };
-  // Först den bästa i varje region, sedan de bästa i övrigt – men bara en per område.
-  for (const c of all) if (picked.length < count && !regions.has(c.region)) take(c);
-  for (const c of all) {
-    if (picked.length >= count) break;
-    if (!picked.includes(c) && !areas.has(`${c.listing.kommun}|${c.listing.stadsdel}`)) take(c);
-  }
-  return picked;
-}
-
-/**
- * Byter förslaget mot en annan annons: den valda, eller nästa i turordningen.
- * Det gamla förslaget läggs undan för gott och föreslås inte igen.
- */
-export async function proposeAnother(post: InstagramPost, listingId?: string): Promise<InstagramPost | null> {
-  let chosen: Candidate | undefined;
-  if (listingId) {
-    chosen = (await candidates()).find((c) => c.listing.id === listingId);
-    if (!chosen) return null;
-  }
-  const { count } = await prisma.instagramPost.updateMany({
-    where: { id: post.id, status: { in: ["pending", "failed"] } },
-    data: { status: "rejected", decidedAt: new Date() },
+  const due = await prisma.instagramPost.findFirst({
+    where: { status: "pending", slotAt: { lte: now, gte: new Date(t - LATE_PUBLISH_MS) } },
+    orderBy: { slotAt: "asc" },
   });
-  if (count === 0) return null;
-  // Ett utbytt förslag behåller sin sort: dagens förslag publiceras fortfarande
-  // automatiskt i kväll, ett framtaget för hand gör det inte.
-  return createPost(chosen, post.manual);
-}
+  if (!due) return { status: "nothing" as const };
 
-/** Stoppar förslaget utan att ta fram ett nytt: i dag blir det inget inlägg. */
-export async function skipPost(post: InstagramPost): Promise<boolean> {
-  const { count } = await prisma.instagramPost.updateMany({
-    where: { id: post.id, status: { in: ["pending", "failed"] } },
-    data: { status: "rejected", decidedAt: new Date() },
-  });
-  return count > 0;
-}
-
-/**
- * Publicerar dagens förslag om klockan passerat `AUTO_PUBLISH_HOUR` och ingen tagit
- * ställning till det. Anropas var 30:e minut av GitHub-jobbet och en gång om
- * dagen av Vercels cron; dessförinnan görs ingenting, inte ens en
- * databasfråga. Förslag framtagna för hand publiceras aldrig av sig själva.
- */
-export async function autoPublishDue(now = new Date()) {
-  if (stockholmClock(now).hour < AUTO_PUBLISH_HOUR) return { status: "early" as const };
-  const since = new Date(now.getTime() - 24 * 3_600_000);
-  const posts = await prisma.instagramPost.findMany({
-    where: { status: "pending", manual: false, createdAt: { gte: since } },
-    orderBy: { createdAt: "desc" },
-  });
-  const post = posts.find((p) => autoPublishesToday(p, now));
-  if (!post) return { status: "nothing" as const };
-
+  // Har alternativ 1 tagits bort hos förmedlingen sedan i morse tas nästa.
+  const post = (await withPublishableChoice(due)) ?? due;
   const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
   const headline = listing ? headlineOf(listing) : post.listingId;
+  const label = MARKET_LABEL[post.market as Market] ?? post.market;
   try {
     const done = await publishPost(post, post.caption);
     await sendOwnerNotice(`Publicerat på Instagram: ${headline}`, [
-      `Dagens förslag publicerades automatiskt kl. ${AUTO_PUBLISH_HOUR}.`,
+      `${label}: inlägget publicerades automatiskt ${post.slotAt ? slotWhen(post.slotAt, now) : ""}.`,
       done.permalink ?? "",
     ]);
     return { status: "published" as const, postId: post.id, permalink: done.permalink };
   } catch (err) {
     // Ett anrop till kan ha hunnit före (GitHub och Vercel samtidigt). Då är det
     // inget fel, och ingen ska larmas.
-    const now2 = await prisma.instagramPost.findUnique({ where: { id: post.id }, select: { status: true } });
-    if (now2?.status === "publishing" || now2?.status === "published") return { status: "busy" as const };
+    const after = await prisma.instagramPost.findUnique({ where: { id: post.id }, select: { status: true } });
+    if (after?.status === "publishing" || after?.status === "published") return { status: "busy" as const };
     const message = (err as Error).message;
-    // Felet ska bara mailas en gång. Har publiceringen inte ens börjat (annonsen
-    // borttagen) står förslaget kvar som väntande och hade annars prövats igen
-    // varje halvtimme.
+    // Felet ska bara mailas en gång. Har publiceringen inte ens börjat står
+    // förslaget kvar som väntande och hade annars prövats igen varje halvtimme.
     await prisma.instagramPost.updateMany({ where: { id: post.id, status: "pending" }, data: { status: "failed", error: message.slice(0, 500) } });
     await sendOwnerNotice(`Instagram: publiceringen misslyckades`, [
-      `Dagens förslag (${headline}) kunde inte publiceras automatiskt.`,
+      `${label} (${headline}) kunde inte publiceras automatiskt.`,
       message,
       `Försök igen eller välj en annan lägenhet: ${reviewUrl(post)}`,
     ]);
@@ -237,17 +271,152 @@ export async function autoPublishDue(now = new Date()) {
   }
 }
 
+/** Det som cron gör varje gång: skapar dagens platser och publicerar det som är dags. */
+export async function instagramTick(now = new Date()) {
+  const planned = await planToday(now);
+  const published = await publishDue(now);
+  return { planned, published };
+}
+
 /**
- * Publicerar förslaget, med texten som den står efter eventuella ändringar.
+ * Ser till att den valda lägenheten fortfarande går att publicera. Är den
+ * borttagen hos förmedlingen, eller redan publicerad i ett annat inlägg, väljs
+ * det första alternativet som går. Ger `null` om inget gör det.
+ */
+async function withPublishableChoice(post: InstagramPost): Promise<InstagramPost | null> {
+  const [listings, published] = await Promise.all([
+    prisma.listing.findMany({ where: { id: { in: [post.listingId, ...post.options] }, active: true } }),
+    publishedIds([post.listingId, ...post.options], post.id),
+  ]);
+  const ok = new Map(listings.filter((l) => !published.has(l.id)).map((l) => [l.id, l]));
+  if (ok.has(post.listingId)) return post;
+  const next = post.options.map((id) => ok.get(id)).find(Boolean);
+  return next ? choose(post, next.id) : null;
+}
+
+/** Vilka av annonserna som redan publicerats, i något annat inlägg än `except`. */
+async function publishedIds(ids: string[], except?: string): Promise<Set<string>> {
+  const rows = await prisma.instagramPost.findMany({
+    where: { listingId: { in: ids }, status: { in: ["published", "publishing"] }, ...(except ? { id: { not: except } } : {}) },
+    select: { listingId: true },
+  });
+  return new Set(rows.map((r) => r.listingId));
+}
+
+// ---------------------------------------------------------------------------
+// Ändringar från granskningssidan
+// ---------------------------------------------------------------------------
+
+/**
+ * Väljer ett av inläggets alternativ. Bilder och text följer med lägenheten,
+ * så en ändrad text ersätts av den nya lägenhetens.
+ */
+export async function choose(post: InstagramPost, listingId: string): Promise<InstagramPost | null> {
+  if (!post.options.includes(listingId) && listingId !== post.listingId) return null;
+  const [listing, published] = await Promise.all([
+    prisma.listing.findUnique({ where: { id: listingId } }),
+    publishedIds([listingId], post.id),
+  ]);
+  if (!listing?.active || published.size > 0) return null;
+  const region = areaOf(listing) ?? (post.region as Region);
+  const { count } = await prisma.instagramPost.updateMany({
+    where: { id: post.id, status: { in: OPEN } },
+    data: { ...contentOf(listing, region), error: null },
+  });
+  return count > 0 ? prisma.instagramPost.findUnique({ where: { id: post.id } }) : null;
+}
+
+/**
+ * Fem nya alternativ i stället för de nuvarande, och det första väljs. Urvalet
+ * slumpas inom varje nivå men går fortfarande från innerstaden och utåt, så att
+ * ett nytt försök ger något annat men inte sämre beläget.
+ */
+export async function reroll(post: InstagramPost): Promise<InstagramPost | null> {
+  if (!OPEN.includes(post.status)) return null;
+  const market = (post.market ?? post.listingId.split(":")[0]) as Market;
+  const current = await prisma.listing.findMany({
+    where: { id: { in: [post.listingId, ...post.options] } },
+    select: { id: true, kommun: true, gatuadress: true },
+  });
+  const skipIds = new Set(current.map((l) => l.id));
+  const skipHouses = new Set(current.map(addressKey));
+  const fresh = (await candidates(new Date(), { market, ignorePostId: post.id })).filter(
+    (c) => !skipIds.has(c.listing.id) && !skipHouses.has(addressKey(c.listing)),
+  );
+  const options = ranked(fresh, { shuffle: true }).slice(0, OPTIONS_PER_POST);
+  if (options.length === 0) return null;
+  const [first] = options;
+  const { count } = await prisma.instagramPost.updateMany({
+    where: { id: post.id, status: { in: OPEN } },
+    data: { ...contentOf(first.listing, first.region), options: options.map((c) => c.listing.id), error: null },
+  });
+  return count > 0 ? prisma.instagramPost.findUnique({ where: { id: post.id } }) : null;
+}
+
+/** Sparar en ändrad text utan att publicera. Det är den som går ut på utsatt tid. */
+export async function saveCaption(post: InstagramPost, caption: string): Promise<boolean> {
+  const { count } = await prisma.instagramPost.updateMany({ where: { id: post.id, status: { in: OPEN } }, data: { caption } });
+  return count > 0;
+}
+
+/** Stoppar inlägget: platsen blir tom och inget publiceras automatiskt. */
+export async function skipPost(post: InstagramPost): Promise<boolean> {
+  const { count } = await prisma.instagramPost.updateMany({
+    where: { id: post.id, status: { in: OPEN } },
+    data: { status: "rejected", decidedAt: new Date() },
+  });
+  return count > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Förslag för hand
+// ---------------------------------------------------------------------------
+
+/**
+ * Ett förslag utöver schemat, framtaget i adminportalen: fem alternativ i en
+ * kö, eller en bestämd annons från annonssidan. Det publiceras bara när någon
+ * klickar Publicera, och inget mail skickas – den som tar fram förslaget
+ * skickas direkt till granskningssidan.
+ */
+export async function proposeManual(choice: { market?: Market; listingId?: string }): Promise<InstagramPost | null> {
+  if (choice.listingId) {
+    const chosen = await eligibleCandidate(choice.listingId);
+    return chosen ? createPost([chosen], { market: chosen.listing.market as Market, manual: true }) : null;
+  }
+  if (!choice.market) return null;
+  const options = (await candidates(new Date(), { market: choice.market })).slice(0, OPTIONS_PER_POST);
+  return options.length ? createPost(options, { market: choice.market, manual: true }) : null;
+}
+
+/**
+ * Annonsen som kandidat, om den får visas på Instagram enligt samma regler som
+ * urvalet. Att den står som alternativ i ett annat inlägg hindrar inte.
+ */
+export async function eligibleCandidate(listingId: string): Promise<Candidate | undefined> {
+  const market = listingId.split(":")[0] as Market;
+  const list = await candidates(new Date(), { market: MARKETS.includes(market) ? market : undefined, allDoors: true, includeOpen: true });
+  return list.find((c) => c.listing.id === listingId);
+}
+
+// ---------------------------------------------------------------------------
+// Publicering
+// ---------------------------------------------------------------------------
+
+/**
+ * Publicerar inlägget, med texten som den står efter eventuella ändringar.
  * Statusen sätts till `publishing` först och bara om den var väntande, så att
- * ett dubbelklick inte ger två inlägg.
+ * ett dubbelklick inte ger två inlägg. En annons publiceras aldrig två gånger.
  */
 export async function publishPost(post: InstagramPost, caption: string) {
-  const listing = await prisma.listing.findUnique({ where: { id: post.listingId }, select: { active: true } });
+  const [listing, published] = await Promise.all([
+    prisma.listing.findUnique({ where: { id: post.listingId }, select: { active: true } }),
+    publishedIds([post.listingId], post.id),
+  ]);
   if (!listing?.active) throw new Error("Annonsen är borttagen hos förmedlingen. Välj en annan lägenhet.");
+  if (published.size > 0) throw new Error("Den här lägenheten är redan publicerad på Instagram. Välj en annan.");
 
   const { count } = await prisma.instagramPost.updateMany({
-    where: { id: post.id, status: { in: ["pending", "failed"] } },
+    where: { id: post.id, status: { in: OPEN } },
     data: { status: "publishing", caption, error: null },
   });
   if (count === 0) throw new Error("Förslaget är redan publicerat eller bortvalt.");

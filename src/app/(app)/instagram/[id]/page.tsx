@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { formatKr, formatNumber } from "@/lib/format";
+import { formatKr } from "@/lib/format";
 import { listingPath } from "@/lib/listing-page";
-import { REGION_NAME, type Region } from "@/lib/instagram/areas";
+import type { Market } from "@/lib/markets";
 import { headlineOf } from "@/lib/instagram/caption";
-import { AUTO_PUBLISH_HOUR, alternatives, autoPublishesToday, tokenMatches } from "@/lib/instagram/posts";
-import { PublishForm, SwapButton } from "@/components/instagram-review";
+import { slidePaths, tokenMatches } from "@/lib/instagram/posts";
+import { MARKET_LABEL, slotWhen } from "@/lib/instagram/schedule";
+import { ChooseButton, PublishForm, RerollButton } from "@/components/instagram-review";
 
 /**
- * Granskningssidan för dagens Instagraminlägg. Förhandsmailet länkar hit med en
+ * Granskningssidan för ett Instagraminlägg. Förhandsmailet länkar hit med en
  * hemlig nyckel i adressen, så sidan fungerar utan inloggning – men bara med
  * nyckeln. Den är ett verktyg för ägaren och finns därför bara på svenska, som
  * driftmailen.
@@ -22,11 +23,11 @@ export const maxDuration = 60;
 export const metadata: Metadata = { title: "Instagram", robots: { index: false, follow: false } };
 
 const STATUS: Record<string, string> = {
-  pending: "Väntar på ditt beslut",
+  pending: "Väntar",
   publishing: "Publiceras just nu",
   published: "Publicerat",
-  rejected: "Stoppat eller bytt mot ett annat",
-  expired: "Gick ut – ett nyare förslag har ersatt det",
+  rejected: "Stoppat",
+  expired: "Gick ut utan att publiceras",
   failed: "Publiceringen misslyckades",
 };
 
@@ -37,15 +38,26 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
   if (!post || !tokenMatches(post, token)) notFound();
 
   const open = post.status === "pending" || post.status === "failed";
-  const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
-  const others = open ? await alternatives(listing) : [];
-  const slides = [...post.images.map((_, i) => `/api/instagram/bild/${post.id}/${i}.jpg`), "/instagram/slutbild.jpg"];
+  const ids = [...new Set([post.listingId, ...post.options])];
+  const rows = await prisma.listing.findMany({ where: { id: { in: ids } } });
+  const byId = new Map(rows.map((l) => [l.id, l]));
+  const listing = byId.get(post.listingId);
+  const options = post.options.map((oid) => byId.get(oid)).filter((l) => l != null);
+  const slides = slidePaths(post);
+  const label = MARKET_LABEL[post.market as Market] ?? post.market ?? "";
+  const autoNote =
+    post.status === "pending" && post.slotAt
+      ? `Publiceras automatiskt ${slotWhen(post.slotAt)} om du inte gör något.`
+      : open && post.manual
+        ? "Framtaget för hand – publiceras bara när du klickar Publicera nu."
+        : undefined;
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <header className="space-y-1">
         <p className="text-sm text-muted">
-          Instagram · {REGION_NAME[post.region as Region] ?? post.region} · {STATUS[post.status] ?? post.status}
+          Instagram · {label}
+          {post.slotAt ? ` · ${slotWhen(post.slotAt)}` : ""} · {STATUS[post.status] ?? post.status}
         </p>
         <h1 className="text-2xl font-bold">{listing ? headlineOf(listing) : post.listingId}</h1>
         {listing && (
@@ -54,12 +66,57 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
           </a>
         )}
         {!listing?.active && <p className="text-sm text-warn">Annonsen är inte längre aktiv hos förmedlingen.</p>}
-        {autoPublishesToday(post) && (
-          <p className="text-sm text-muted">
-            Publiceras automatiskt i dag kl. {AUTO_PUBLISH_HOUR}.00 om du inte gör något.
-          </p>
-        )}
+        {autoNote && <p className="text-sm text-muted">{autoNote}</p>}
       </header>
+
+      {open && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">Välj lägenhet</h2>
+              <p className="text-sm text-muted">Den valda publiceras. Väljer du ingen blir det alternativ 1.</p>
+            </div>
+            <RerollButton id={post.id} token={post.token} />
+          </div>
+          {sp.slut === "1" && <p className="text-sm text-warn">Det finns inga fler lägenheter att föreslå i den här kön just nu.</p>}
+          <ol className="space-y-3">
+            {options.map((l, i) => {
+              const chosen = l.id === post.listingId;
+              return (
+                <li
+                  key={l.id}
+                  className={`flex items-center gap-3 rounded-xl border p-3 ${chosen ? "border-accent-line bg-accent-soft" : "border-line bg-surface"}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- förmedlingens omslagsbild */}
+                  <img src={l.images[0]} alt="" loading="lazy" className="size-16 shrink-0 rounded-lg bg-subtle object-cover sm:size-20" />
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="font-semibold">
+                      {i + 1}. {headlineOf(l)}
+                    </p>
+                    <p className="text-muted">
+                      {[l.stadsdel || l.kommun, l.yta != null ? `${l.yta} m²` : null, `${formatKr(l.hyra)}/mån`, `${l.images.length} bilder`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      {l.balkong ? " · balkong" : ""}
+                      {l.nyproduktion ? " · nyproduktion" : ""}
+                    </p>
+                    <a href={listingPath(l.id)} target="_blank" rel="noreferrer" className="text-accent">
+                      Visa annonsen
+                    </a>
+                  </div>
+                  {chosen ? (
+                    <span className="chip shrink-0 border-accent-line text-accent">Vald</span>
+                  ) : l.active ? (
+                    <ChooseButton id={post.id} token={post.token} listingId={l.id} />
+                  ) : (
+                    <span className="chip shrink-0 text-muted">Borttagen</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {slides.map((src, i) => (
@@ -78,36 +135,11 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
       {open ? (
         <section className="space-y-3">
           <h2 className="font-semibold">Text</h2>
-          <PublishForm id={post.id} token={post.token} caption={post.caption} />
+          {/* Byts lägenheten byts texten, och formuläret ska visa den nya. */}
+          <PublishForm key={post.listingId} id={post.id} token={post.token} caption={post.caption} />
         </section>
       ) : (
         <pre className="whitespace-pre-wrap rounded-xl border border-line bg-subtle p-4 font-sans text-sm">{post.caption}</pre>
-      )}
-
-      {others.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-semibold">Eller välj en annan</h2>
-          <ul className="space-y-3">
-            {others.map(({ listing: l, region }) => (
-              <li key={l.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- förmedlingens omslagsbild */}
-                <img src={l.images[0]} alt="" loading="lazy" className="size-20 shrink-0 rounded-lg bg-subtle object-cover" />
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-semibold">{headlineOf(l)}</p>
-                  <p className="text-muted">
-                    {REGION_NAME[region]} · {l.yta} m² · {formatKr(l.hyra)}/mån · {formatNumber(l.images.length)} bilder
-                    {l.balkong ? " · balkong" : ""}
-                    {l.nyproduktion ? " · nyproduktion" : ""}
-                  </p>
-                  <a href={listingPath(l.id)} target="_blank" rel="noreferrer" className="text-accent">
-                    Visa annonsen
-                  </a>
-                </div>
-                <SwapButton id={post.id} token={post.token} listingId={l.id} label="Ta den här" />
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
     </div>
   );

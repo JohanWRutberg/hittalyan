@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { proposeAnother, publishPost, skipPost, tokenMatches } from "@/lib/instagram/posts";
+import { choose, publishPost, reroll, reviewPath, saveCaption, skipPost, tokenMatches } from "@/lib/instagram/posts";
 
 /** Instagram tar högst 2 200 tecken i en inläggstext. */
 const MAX_CAPTION = 2200;
@@ -10,6 +10,7 @@ const MAX_CAPTION = 2200;
 export interface PublishState {
   error?: string;
   permalink?: string | null;
+  saved?: boolean;
 }
 
 /**
@@ -23,12 +24,22 @@ async function authorizedPost(form: FormData) {
   return post;
 }
 
+function checkCaption(caption: string): string | undefined {
+  if (!caption) return "Texten får inte vara tom.";
+  if (caption.length > MAX_CAPTION) return `Texten är ${caption.length} tecken. Instagram tar högst ${MAX_CAPTION}.`;
+}
+
+/** Publicerar direkt, eller sparar bara texten om knappen "Spara texten" användes. */
 export async function publishAction(_prev: PublishState | undefined, form: FormData): Promise<PublishState> {
   try {
     const post = await authorizedPost(form);
     const caption = String(form.get("caption") ?? "").trim();
-    if (!caption) return { error: "Texten får inte vara tom." };
-    if (caption.length > MAX_CAPTION) return { error: `Texten är ${caption.length} tecken. Instagram tar högst ${MAX_CAPTION}.` };
+    const invalid = checkCaption(caption);
+    if (invalid) return { error: invalid };
+    if (form.get("intent") === "save") {
+      if (!(await saveCaption(post, caption))) return { error: "Förslaget är redan publicerat eller bortvalt." };
+      return { saved: true };
+    }
     const done = await publishPost(post, caption);
     return { permalink: done.permalink };
   } catch (err) {
@@ -36,18 +47,23 @@ export async function publishAction(_prev: PublishState | undefined, form: FormD
   }
 }
 
-/** Stoppar förslaget: inget inlägg i dag, och inget publiceras automatiskt. */
+/** Stoppar inlägget: inget publiceras på den här platsen. */
 export async function skipAction(form: FormData) {
   const post = await authorizedPost(form);
   await skipPost(post);
-  redirect(`/instagram/${post.id}?t=${encodeURIComponent(post.token)}`);
+  redirect(reviewPath(post));
 }
 
-/** Byter mot den valda annonsen, eller nästa i turordningen, och visar det nya förslaget. */
-export async function swapAction(form: FormData) {
+/** Väljer ett av inläggets alternativ. Det är det som publiceras på utsatt tid. */
+export async function chooseAction(form: FormData) {
   const post = await authorizedPost(form);
-  const listingId = String(form.get("listingId") ?? "") || undefined;
-  const next = await proposeAnother(post, listingId);
-  if (!next) redirect(`/instagram/${post.id}?t=${encodeURIComponent(post.token)}`);
-  redirect(`/instagram/${next.id}?t=${encodeURIComponent(next.token)}`);
+  await choose(post, String(form.get("listingId") ?? ""));
+  redirect(reviewPath(post));
+}
+
+/** Fem nya alternativ, slumpade inom varje nivå från innerstaden och utåt. */
+export async function rerollAction(form: FormData) {
+  const post = await authorizedPost(form);
+  const next = await reroll(post);
+  redirect(`${reviewPath(post)}${next ? "" : "&slut=1"}`);
 }

@@ -8,10 +8,10 @@ import { InstagramPropose, RunPollButton, UserActions } from "@/components/admin
 import { FadeIn } from "@/components/motion";
 import { describePlan, planState } from "@/lib/plan";
 import type { Locale } from "@/i18n/config";
-import { MARKETS, marketInfo, marketOf } from "@/lib/markets";
+import { MARKETS, marketInfo, marketOf, type Market } from "@/lib/markets";
 import { PUSH_DELIVERABLE } from "@/lib/poll";
 import { reviewPath } from "@/lib/instagram/posts";
-import { REGIONS, REGION_NAME } from "@/lib/instagram/areas";
+import { MARKET_LABEL } from "@/lib/instagram/schedule";
 
 /**
  * Knappen "kör hämtning" anropar runPoll() som en server action, alltså mot den
@@ -63,13 +63,13 @@ export default async function AdminPage() {
       }),
     ]),
     prisma.listing.groupBy({ by: ["market"], where: { active: true }, _count: { _all: true } }),
-    // Dagens Instagramförslag nås annars bara via länken i mailet. Bortvalda
-    // förslag har ersatts av ett annat och visas inte.
+    // Dagens Instagramförslag nås annars bara via länken i mailet. Stoppade
+    // förslag visas inte.
     prisma.instagramPost.findMany({
       where: { status: { not: "rejected" } },
       orderBy: { createdAt: "desc" },
-      take: 5,
-      select: { id: true, token: true, status: true, caption: true, createdAt: true, permalink: true, error: true },
+      take: 8,
+      select: { id: true, token: true, status: true, caption: true, createdAt: true, permalink: true, error: true, market: true, slotAt: true },
     }),
   ]);
   const [active, totalListings, activeWatches, sentNotifications, pendingNotifications] = stats;
@@ -116,7 +116,7 @@ export default async function AdminPage() {
           <h2 className="text-lg font-semibold">{t("instagram.title")}</h2>
           <p className="text-sm text-muted">{t("instagram.lead")}</p>
           <div className="mt-3">
-            <InstagramPropose regions={REGIONS.map((r) => ({ value: r, label: REGION_NAME[r] }))} />
+            <InstagramPropose markets={MARKETS.map((m) => ({ value: m, label: MARKET_LABEL[m] }))} />
           </div>
         </div>
         {igPosts.length === 0 ? (
@@ -130,7 +130,9 @@ export default async function AdminPage() {
               const known = ["pending", "publishing", "published", "expired", "failed"].includes(p.status);
               return (
                 <li key={p.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 ${p.status === "failed" ? "bg-danger-soft/50" : ""}`}>
-                  <span className="w-36 shrink-0 text-muted">{formatDateTime(p.createdAt, locale)}</span>
+                  <span className="w-44 shrink-0 text-muted">
+                    {MARKET_LABEL[p.market as Market] ?? p.market} · {formatDateTime(p.slotAt ?? p.createdAt, locale)}
+                  </span>
                   <span className="min-w-0 flex-1 font-medium">{headline}</span>
                   <span
                     className={`chip ${p.status === "pending" ? "border-warn-line bg-warn-soft text-warn" : p.status === "failed" ? "border-danger-line bg-danger-soft text-danger" : p.status === "published" ? "border-accent-line bg-accent-soft text-accent" : ""}`}

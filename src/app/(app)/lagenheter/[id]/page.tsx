@@ -107,7 +107,9 @@ export default async function ListingPage({ params }: PageProps<"/lagenheter/[id
     me ? getQueueDate(me.id, market) : null,
     canFavorite ? prisma.favorite.findFirst({ where: { userId: me!.id, listingId: listing.id }, select: { id: true } }) : null,
     // Bara för admin: annonsen går att föreslå till Instagram härifrån.
-    isAdmin ? prisma.instagramPost.findUnique({ where: { listingId: listing.id }, select: { id: true, token: true, status: true } }) : null,
+    isAdmin
+      ? prisma.instagramPost.findFirst({ where: { listingId: listing.id, status: { in: ["pending", "publishing", "published", "failed"] } }, orderBy: { createdAt: "desc" }, select: { id: true, token: true, status: true } })
+      : null,
     isAdmin ? eligibleCandidate(listing.id).then(Boolean) : false,
   ]);
   // Kötiden räknas på servern; se ChanceMeter om varför.

@@ -25,11 +25,11 @@ export function RunPollButton() {
 }
 
 /**
- * Tar fram ett Instagramförslag utöver dagens och skickar vidare till
- * granskningssidan. Med `regions` en knapp per region (adminportalen), med
+ * Tar fram ett Instagramförslag utöver schemat och skickar vidare till
+ * granskningssidan. Med `markets` en knapp per kö (adminportalen), med
  * `listingId` en knapp för just den annonsen (annonssidan).
  */
-export function InstagramPropose({ regions, listingId }: { regions?: { value: string; label: string }[]; listingId?: string }) {
+export function InstagramPropose({ markets, listingId }: { markets?: { value: string; label: string }[]; listingId?: string }) {
   const t = useTranslations("admin.instagram");
   const [state, action, pending] = useActionState(adminProposeInstagram, undefined);
   usePageLoading(pending, t("proposing"));
@@ -45,8 +45,8 @@ export function InstagramPropose({ regions, listingId }: { regions?: { value: st
       ) : (
         <>
           <span className="text-sm text-muted">{t("propose")}</span>
-          {regions?.map((r) => (
-            <button key={r.value} type="submit" name="region" value={r.value} disabled={pending} className="btn-ghost px-3 py-1.5 text-sm">
+          {markets?.map((r) => (
+            <button key={r.value} type="submit" name="market" value={r.value} disabled={pending} className="btn-ghost px-3 py-1.5 text-sm">
               <Plus className="size-4" /> {r.label}
             </button>
           ))}

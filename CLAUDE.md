@@ -682,8 +682,10 @@ Koden ligger i `src/lib/instagram/`.
   visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
   adress. Alternativ i ett inlägg som väntar är upptagna; alternativ som inte valdes
   får komma tillbaka senare.
-- **Köns banderoll** i övre vänstra hörnet av första bilden (Stockholm, Bo Väst, Bo
-  Syd, Uppsala, HomeQ). Text går inte att rita på Vercel – funktionerna har inga
+- **Köns banderoll** i övre vänstra hörnet av första bilden, med förmedlingens hela
+  namn: "Stockholms / Bostadsförmedling" och "Uppsala / Bostadsförmedling" på två
+  rader, "Boplats Väst", "Boplats Syd" och "HomeQ" på en. `BANNER_VERSION` står i
+  första bildens adress, så att en omritad banderoll inte döljs av CDN:ets cache. Text går inte att rita på Vercel – funktionerna har inga
   typsnitt – så banderollerna ritas i förväg av `node scripts/instagram/banners.mjs`
   till `banners.generated.ts`. Kör om skriptet i stället för att redigera filen.
 - **Fler förslag för hand.** Adminportalen har en knapp per kö, och annonssidan en

@@ -6,6 +6,7 @@ import { sendOwnerMail, sendOwnerNotice } from "@/lib/notify";
 import { MARKETS, type Market } from "@/lib/markets";
 import { captionOf, headlineOf } from "./caption";
 import { publishCarousel } from "./graph";
+import { BANNER_VERSION } from "./banners.generated";
 import { areaOf, type Region } from "./areas";
 import { MAX_PHOTOS, addressKey, candidates, ranked, type Candidate } from "./select";
 import {
@@ -43,7 +44,12 @@ export const reviewUrl = (p: Pick<InstagramPost, "id" | "token">) => `${appUrl}$
  */
 export function slidePaths(p: Pick<InstagramPost, "id" | "images" | "listingId">): string[] {
   const l = encodeURIComponent(p.listingId);
-  return [...p.images.map((_, i) => `/api/instagram/bild/${p.id}/${i}.jpg?l=${l}`), "/instagram/slutbild.jpg"];
+  // Första bilden bär köns banderoll. Dess version står i adressen, så att en
+  // omritad banderoll inte döljs av CDN:ets dygnsgamla kopia.
+  return [
+    ...p.images.map((_, i) => `/api/instagram/bild/${p.id}/${i}.jpg?l=${l}${i === 0 ? `&b=${BANNER_VERSION}` : ""}`),
+    "/instagram/slutbild.jpg",
+  ];
 }
 export const slideUrls = (p: Pick<InstagramPost, "id" | "images" | "listingId">) => slidePaths(p).map((s) => `${appUrl}${s}`);
 

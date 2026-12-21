@@ -13,6 +13,18 @@ const MIN_PHOTOS = 4;
 const MIN_DAYS_LEFT = 2;
 /** Äldre annonser än så är oftast redan bortvalda av alla som letar. */
 const MAX_AGE_DAYS = 14;
+/**
+ * Ett område som publicerats vilar så här länge. Förmedlingarna lägger ut ett
+ * nybygge som många annonser på olika adresser, så att bara stoppa samma hus
+ * räckte inte: Väsjön kom tillbaka som förslag 1 tre dagar efter att Väsjön
+ * publicerats, och Stavsnäs stod som alternativ samma dag som det gick ut.
+ */
+export const AREA_REST_DAYS = 7;
+/**
+ * Ett alternativ som inte valdes vilar så här länge. Annars kommer samma
+ * lägenhet tillbaka som förslag 1 varje morgon, så länge den har bäst poäng.
+ */
+export const PROPOSAL_REST_DAYS = 3;
 
 export interface Candidate {
   listing: Listing;
@@ -20,7 +32,20 @@ export interface Candidate {
   score: number;
   /** Hur centralt lägenheten ligger, 0 = innerstaden (`tierOf()`). */
   tier: number;
+  /**
+   * Vila, sorteras före allt annat: 0 = fri, 1 = föreslogs nyligen utan att
+   * väljas, 2 = området är nyligen publicerat eller står på tur i ett annat
+   * inlägg. Kandidater som vilar stryks inte – en kö med litet utbud ska ändå
+   * få förslag – men de kommer sist.
+   */
+  rest: number;
 }
+
+/** Området: kommun och stadsdel. "Väsjön, Sollentuna", "Stavsnäs, Värmdö", "Lund". */
+export const areaKey = (l: { kommun: string; stadsdel: string }) => {
+  const norm = (s: string) => s.toLocaleLowerCase("sv").replace(/\s+/g, " ").trim();
+  return `${norm(l.kommun)}|${norm(l.stadsdel || l.kommun)}`;
+};
 
 /**
  * Hur lockande annonsen är. Bilderna väger tyngst – det är dem man ser – och
@@ -63,6 +88,9 @@ export interface CandidateOptions {
 /** Inlägg som fortfarande kan publiceras. Deras alternativ är upptagna. */
 const OPEN = ["pending", "publishing", "failed"];
 
+/** Inlägg som är på väg ut: deras område vilar redan innan de publicerats. */
+const UPCOMING = ["pending", "publishing"];
+
 /**
  * Annonser som får visas på Instagram, mest centrala först och därefter bäst.
  *
@@ -77,7 +105,9 @@ const OPEN = ["pending", "publishing", "failed"];
  *   visats – förmedlingarna lägger ofta ut tio likadana lägenheter i samma hus.
  * - Inte heller en annons eller ett hus som redan är alternativ i ett annat
  *   inlägg som väntar, så att två platser samma dag aldrig visar samma sak.
- *   Förslag som gick ut utan att väljas får däremot komma tillbaka.
+ * - Sist kommer det som vilar (`rest`): ett område som publicerats senaste
+ *   `AREA_REST_DAYS` dagarna eller står på tur, och alternativ som föreslogs
+ *   senaste `PROPOSAL_REST_DAYS` dagarna utan att väljas.
  *
  * Bara den bästa lägenheten per hus tas med, utom med `allDoors`: då finns
  * alla, för när någon valt en bestämd dörr duger den lika bra.
@@ -85,7 +115,7 @@ const OPEN = ["pending", "publishing", "failed"];
 export async function candidates(now = new Date(), opts: CandidateOptions = {}): Promise<Candidate[]> {
   const { market, allDoors = false, ignorePostId, includeOpen = false } = opts;
   const t = now.getTime();
-  const [rows, published, open] = await Promise.all([
+  const [rows, published, open, recent] = await Promise.all([
     prisma.listing.findMany({
       where: {
         active: true,
@@ -109,12 +139,33 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
           where: { status: { in: OPEN }, ...(ignorePostId ? { id: { not: ignorePostId } } : {}) },
           select: { listingId: true, options: true },
         }),
+    prisma.instagramPost.findMany({
+      where: {
+        ...(ignorePostId ? { id: { not: ignorePostId } } : {}),
+        OR: [
+          { status: "published", publishedAt: { gte: new Date(t - AREA_REST_DAYS * DAY_MS) } },
+          { status: { in: UPCOMING } },
+          { createdAt: { gte: new Date(t - PROPOSAL_REST_DAYS * DAY_MS) } },
+        ],
+      },
+      select: { listingId: true, options: true, status: true, createdAt: true },
+    }),
   ]);
   const usedIds = new Set([...published.map((p) => p.listingId), ...open.flatMap((p) => [p.listingId, ...p.options])]);
+  // Det som publicerats eller står på tur låser sitt område. Det som föreslogs
+  // nyligen vilar – också alternativen i ett inlägg som publicerades.
+  const resting = recent.filter((p) => p.status === "published" || UPCOMING.includes(p.status));
+  const proposed = recent.filter((p) => p.createdAt.getTime() >= t - PROPOSAL_REST_DAYS * DAY_MS).flatMap((p) => [p.listingId, ...p.options]);
+  const known = await prisma.listing.findMany({
+    where: { id: { in: [...new Set([...usedIds, ...resting.map((p) => p.listingId), ...proposed])] } },
+    select: { id: true, kommun: true, gatuadress: true, stadsdel: true },
+  });
+  const byId = new Map(known.map((l) => [l.id, l]));
+  const pick = (ids: Iterable<string>) => [...ids].flatMap((id) => byId.get(id) ?? []);
   // Husen räknas på adressen, så att en annan dörr i samma hus inte kommer tillbaka.
-  const usedAddresses = new Set(
-    (await prisma.listing.findMany({ where: { id: { in: [...usedIds] } }, select: { kommun: true, gatuadress: true } })).map(addressKey),
-  );
+  const usedAddresses = new Set(pick(usedIds).map(addressKey));
+  const restingAreas = new Set(pick(resting.map((p) => p.listingId)).map(areaKey));
+  const proposedHouses = new Set(pick(proposed).map(addressKey));
   const best = new Map<string, Candidate>();
   for (const listing of rows) {
     if (usedIds.has(listing.id) || listing.images.length < MIN_PHOTOS) continue;
@@ -122,7 +173,8 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     if (usedAddresses.has(key)) continue;
     const region = areaOf(listing);
     if (!region) continue;
-    const candidate = { listing, region, score: scoreOf(listing, t), tier: tierOf(listing) };
+    const rest = restingAreas.has(areaKey(listing)) ? 2 : proposedHouses.has(key) ? 1 : 0;
+    const candidate = { listing, region, score: scoreOf(listing, t), tier: tierOf(listing), rest };
     const seen = best.get(allDoors ? listing.id : key);
     if (!seen || candidate.score > seen.score) best.set(allDoors ? listing.id : key, candidate);
   }
@@ -130,13 +182,43 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
 }
 
 /**
- * Mest centrala först. Inom en nivå de bästa först, eller i slumpad ordning
- * med `shuffle` – för "Föreslå nya", som ska ge något annat än förra gången
- * men fortfarande gå från innerstaden och utåt.
+ * Det som inte vilar först, sedan mest centrala. Inom en nivå de bästa först,
+ * eller i slumpad ordning med `shuffle` – för "Föreslå nya", som ska ge något
+ * annat än förra gången men fortfarande gå från innerstaden och utåt.
  */
 export function ranked(list: Candidate[], { shuffle = false, random = Math.random } = {}): Candidate[] {
   const jitter = new Map(list.map((c) => [c, shuffle ? random() : 0]));
-  return [...list].sort((a, b) => a.tier - b.tier || (shuffle ? jitter.get(a)! - jitter.get(b)! : b.score - a.score));
+  return [...list].sort(
+    (a, b) => a.rest - b.rest || a.tier - b.tier || (shuffle ? jitter.get(a)! - jitter.get(b)! : b.score - a.score),
+  );
+}
+
+/**
+ * Fördelar en rangordnad lista på `slots` inlägg med högst `perSlot`
+ * alternativ var, **ett område högst en gång** – inom ett inlägg och mellan
+ * dem. Platserna turas om i rangordning, så att båda får bra alternativ.
+ * Områden i `takenAreas` hoppas över helt. Hellre färre alternativ än fem från
+ * samma nybygge: "Föreslå nya" finns om det blir för tunt.
+ *
+ * Ett nyligen publicerat område (`rest` 2) blir aldrig alternativ 1, eftersom
+ * alternativ 1 publiceras av sig självt. Det får stå längre ned och väljas
+ * medvetet. Finns inget annat blir platsen tom och hoppas över.
+ */
+export function spread(list: Candidate[], slots: number, perSlot: number, takenAreas: Iterable<string> = []): Candidate[][] {
+  const out: Candidate[][] = Array.from({ length: slots }, () => []);
+  const taken = new Set(takenAreas);
+  for (const c of list) {
+    if (out.every((s) => s.length >= perSlot)) break;
+    const area = areaKey(c.listing);
+    if (taken.has(area)) continue;
+    const open = out.filter((s) => s.length < perSlot && (c.rest < 2 || s.length > 0));
+    if (open.length === 0) continue;
+    // Den plats som har minst, och den tidigaste vid lika: 0, 1, 0, 1 …
+    const slot = open.reduce((best, cur) => (cur.length < best.length ? cur : best));
+    slot.push(c);
+    taken.add(area);
+  }
+  return out;
 }
 
 /** Samma hus: samma gatuadress i samma kommun, oavsett trappuppgång. */

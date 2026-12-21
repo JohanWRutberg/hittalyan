@@ -8,7 +8,7 @@ import { captionOf, headlineOf } from "./caption";
 import { publishCarousel } from "./graph";
 import { BANNER_VERSION } from "./banners.generated";
 import { areaOf, type Region } from "./areas";
-import { MAX_PHOTOS, addressKey, candidates, ranked, type Candidate } from "./select";
+import { MAX_PHOTOS, addressKey, areaKey, candidates, ranked, spread, type Candidate } from "./select";
 import {
   LATE_CREATE_MS,
   LATE_PUBLISH_MS,
@@ -102,8 +102,9 @@ interface Planned {
  * många gånger cron anropar.
  *
  * Har en kö två platser samma dag (Stockholm kl. 9 och 18) delas dess bästa
- * lägenheter ut varannan, så att båda får bra alternativ och inget alternativ
- * står på två platser.
+ * lägenheter ut varannan, så att båda får bra alternativ. Ett område står
+ * högst en gång under dagen, varken två gånger i ett inlägg eller i båda
+ * (`spread()`).
  */
 export async function planToday(now = new Date()) {
   if (stockholmClock(now).hour < PROPOSAL_HOUR) return { status: "early" as const };
@@ -124,9 +125,9 @@ export async function planToday(now = new Date()) {
   for (const market of MARKETS) {
     const mine = missing.filter((s) => s.market === market);
     if (mine.length === 0) continue;
-    const list = await candidates(now, { market });
+    const perSlot = spread(await candidates(now, { market }), mine.length, OPTIONS_PER_POST);
     for (const [i, slot] of mine.entries()) {
-      const options = list.filter((_, k) => k % mine.length === i).slice(0, OPTIONS_PER_POST);
+      const options = perSlot[i];
       if (options.length === 0) {
         empty.push(slot);
         continue;
@@ -342,14 +343,15 @@ export async function reroll(post: InstagramPost): Promise<InstagramPost | null>
   const market = (post.market ?? post.listingId.split(":")[0]) as Market;
   const current = await prisma.listing.findMany({
     where: { id: { in: [post.listingId, ...post.options] } },
-    select: { id: true, kommun: true, gatuadress: true },
+    select: { id: true, kommun: true, gatuadress: true, stadsdel: true },
   });
   const skipIds = new Set(current.map((l) => l.id));
   const skipHouses = new Set(current.map(addressKey));
   const fresh = (await candidates(new Date(), { market, ignorePostId: post.id })).filter(
     (c) => !skipIds.has(c.listing.id) && !skipHouses.has(addressKey(c.listing)),
   );
-  const options = ranked(fresh, { shuffle: true }).slice(0, OPTIONS_PER_POST);
+  // Något annat ska det bli: inte heller de nuvarande alternativens områden.
+  const [options] = spread(ranked(fresh, { shuffle: true }), 1, OPTIONS_PER_POST, current.map(areaKey));
   if (options.length === 0) return null;
   const [first] = options;
   const { count } = await prisma.instagramPost.updateMany({
@@ -390,7 +392,7 @@ export async function proposeManual(choice: { market?: Market; listingId?: strin
     return chosen ? createPost([chosen], { market: chosen.listing.market as Market, manual: true }) : null;
   }
   if (!choice.market) return null;
-  const options = (await candidates(new Date(), { market: choice.market })).slice(0, OPTIONS_PER_POST);
+  const [options] = spread(await candidates(new Date(), { market: choice.market }), 1, OPTIONS_PER_POST);
   return options.length ? createPost(options, { market: choice.market, manual: true }) : null;
 }
 

@@ -678,7 +678,7 @@ Koden ligger i `src/lib/instagram/`.
 - **Innerstaden först** (`tierOf()` i `areas.ts`). Varje kommun har nivåer från 0
   (Vasastaden, Östermalm, Södermalm, Kungsholmen, Gamla stan …) och utåt (Essingeöarna,
   Hammarbyhöjden, Johanneshov; sedan Bromma och söderort; sedan kranskommunerna). Samma
-  sak i Göteborg, Uppsala och Malmö. Nivån går före allt annat i urvalet: en
+  sak i Göteborg, Uppsala och Malmö. Nivån går före allt utom vilan (se Spridning): en
   innerstadslägenhet med fyra bilder visas före en förortslägenhet med nio. Inom en
   nivå avgör bilder, balkong och storlek (`scoreOf()`), och "Föreslå nya" slumpar inom
   nivån i stället.
@@ -687,8 +687,16 @@ Koden ligger i `src/lib/instagram/`.
   och minst två dagar kvar att söka. **En annons publiceras aldrig två gånger**: den
   föreslås inte igen, och `publishPost()` vägrar om den redan är publicerad. Samma hus
   visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
-  adress. Alternativ i ett inlägg som väntar är upptagna; alternativ som inte valdes
-  får komma tillbaka senare.
+  adress. Alternativ i ett inlägg som väntar är upptagna.
+- **Spridning** (`rest` och `spread()` i `select.ts`). Ett område (kommun +
+  stadsdel) vilar i `AREA_REST_DAYS` (7) dagar efter att det publicerats eller medan
+  ett inlägg därifrån står på tur – nybyggen läggs ut på många adresser, och Väsjön
+  kom tillbaka som förslag 1 tre dagar efter att Väsjön publicerats. Ett alternativ
+  som inte valdes vilar i `PROPOSAL_REST_DAYS` (3) dagar, annars toppar samma
+  lägenhet varje morgon. Vilan går före innerstadsnivån i sorteringen. Ett område
+  står högst en gång per dag och kö, både inom ett inlägg och mellan dagens
+  platser. Ett nyligen publicerat område blir **aldrig alternativ 1**, som går ut av
+  sig självt; finns inget annat blir platsen tom.
 - **Köns banderoll** i övre vänstra hörnet av första bilden, med förmedlingens hela
   namn: "Stockholms / Bostadsförmedling" och "Uppsala / Bostadsförmedling" på två
   rader, "Boplats Väst", "Boplats Syd" och "HomeQ" på en. `BANNER_VERSION` står i

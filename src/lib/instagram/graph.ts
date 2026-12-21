@@ -75,8 +75,8 @@ async function call<T>(method: "GET" | "POST", path: string, params: Record<stri
  * Bildrouten cachas på Vercels CDN, så hämtningen värmer dessutom upp bilderna:
  * Instagram får dem direkt i stället för att vänta på att varje foto renderas.
  */
-async function checkImages(imageUrls: string[]) {
-  const problems = await Promise.all(
+async function checkImages(imageUrls: string[]): Promise<(string | null)[]> {
+  return Promise.all(
     imageUrls.map(async (url, i) => {
       const which = `Bild ${i + 1} av ${imageUrls.length}`;
       try {
@@ -91,10 +91,6 @@ async function checkImages(imageUrls: string[]) {
       }
     }),
   );
-  const failed = problems.filter(Boolean);
-  if (failed.length) {
-    throw new Error(`Instagram hade inte kunnat hämta bilderna. ${failed.join(" · ")}. Välj en annan lägenhet eller försök igen.`);
-  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -120,22 +116,36 @@ async function waitUntilReady(containerId: string, deadline: number) {
 /**
  * Publicerar ett karusellinlägg och returnerar inläggets id och adress.
  * `imageUrls` ska vara JPEG-bilder som går att hämta utan inloggning, 2–10 st.
+ *
+ * Bilder som `optional` släpper igenom får falla bort om de inte går att hämta,
+ * så länge minst `minImages` finns kvar. En enda trasig bildadress hos
+ * förmedlingen fällde förut hela inlägget – och en plats som misslyckats
+ * publiceras inte av sig själv igen. Bortfallna bilder står i `skipped`.
  */
-export async function publishCarousel(imageUrls: string[], caption: string, budgetMs = 45_000) {
+export async function publishCarousel(
+  imageUrls: string[],
+  caption: string,
+  { optional = () => false, minImages = 2, budgetMs = 45_000 }: { optional?: (index: number) => boolean; minImages?: number; budgetMs?: number } = {},
+) {
   const config = instagramConfig();
   if (!config) throw new Error("INSTAGRAM_ACCESS_TOKEN eller INSTAGRAM_USER_ID saknas");
   if (imageUrls.length < 2 || imageUrls.length > 10) throw new Error(`En karusell tar 2–10 bilder, inte ${imageUrls.length}`);
   const deadline = Date.now() + budgetMs;
-  await checkImages(imageUrls);
+  const problems = await checkImages(imageUrls);
+  const kept = imageUrls.filter((_, i) => !problems[i]);
+  const skipped = problems.filter((p): p is string => !!p);
+  if (problems.some((p, i) => p && !optional(i)) || kept.length < Math.max(2, minImages)) {
+    throw new Error(`Instagram hade inte kunnat hämta bilderna. ${skipped.join(" · ")}. Välj en annan lägenhet eller försök igen.`);
+  }
 
   // Bildernas behållare görs samtidigt; ordningen bestäms av listan i karusellen.
   const children = await Promise.all(
-    imageUrls.map((image_url, i) =>
+    kept.map((image_url, i) =>
       call<{ id: string }>(
         "POST",
         `${config.userId}/media`,
         { image_url, is_carousel_item: "true" },
-        `bild ${i + 1} av ${imageUrls.length}`,
+        `bild ${i + 1} av ${kept.length}`,
       ).then((r) => r.id),
     ),
   );
@@ -151,5 +161,5 @@ export async function publishCarousel(imageUrls: string[], caption: string, budg
 
   const published = await call<{ id: string }>("POST", `${config.userId}/media_publish`, { creation_id: carousel.id }, "publiceringen");
   const { permalink } = await call<{ permalink?: string }>("GET", published.id, { fields: "permalink" });
-  return { mediaId: published.id, permalink: permalink ?? null };
+  return { mediaId: published.id, permalink: permalink ?? null, skipped };
 }

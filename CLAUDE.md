@@ -470,7 +470,9 @@ vår domän).
 - Boplats Väst har omslagsbilden på objektsidan och resten på `/objekt/1hand/<id>/photos`.
 - HomeQ ger dem i sökresultatet, sorterade på `position`, alltså utan extraanrop.
 - **Stockholm har inga bilder i JSON-flödet.** De ligger i `<div class="image-slider">`
-  på annonsens egen sida, som därför hämtas en gång per annons. Det är enda anledningen
+  på annonsens egen sida, som därför hämtas en gång per annons. Adresserna står
+  teckenkodade i HTML (`entre-&amp;-forrad.jpg`) och avkodas i `parseImages()` –
+  okodade ger de 404. Det är enda anledningen
   till att Stockholm behöver extraanrop alls. Ungefär **hälften av Stockholms annonser
   publiceras helt utan bilder**; övriga källor har bild på i princip allt.
 - `Listing.imagesCheckedAt` skiljer "annonsen har inga bilder" från "vi har inte försökt
@@ -702,6 +704,10 @@ Koden ligger i `src/lib/instagram/`.
   varje bild själva först. Kan Instagram inte hämta en bild svarar den bara "Det gick
   inte att skapa objektet" utan att säga vilken. Routen har `s-maxage`, så kontrollen
   värmer dessutom Vercels CDN och Instagram slipper vänta på att varje foto renderas.
+  Ett foto som inte går att hämta **hoppar publiceringen över**, så länge första
+  bilden (banderollen), slutbilden och minst tre foton finns kvar. En enda trasig
+  adress fällde förut hela inlägget, och en plats som misslyckats publiceras inte av
+  sig själv igen – 09-inlägget 21 dec. blev aldrig av för en bild.
 - **Metas fel visas i sin helhet** (`describeGraphError()`): steg, kod/underkod, teknisk
   text och `fbtrace_id`. Användartexten är densamma för många olika fel och säger
   ingenting på egen hand.

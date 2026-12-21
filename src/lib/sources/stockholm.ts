@@ -148,12 +148,26 @@ export async function fetchQueueDates(url: string): Promise<Date[] | null> {
   }
 }
 
+/**
+ * Attributvärden i HTML är teckenkodade: en fil som heter "entre-&-forrad.jpg"
+ * står som `entre-&amp;-forrad.jpg` i `src`. Okodad gav adressen 404, och
+ * Instagraminlägget med den bilden gick inte att publicera.
+ */
+const decodeAttr = (s: string) =>
+  s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Number.parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+
 export function parseImages(html: string): string[] {
   // Innehållet är bara <picture>-element, inga nästlade <div>, så första
   // avslutande taggen är rätt gräns.
   const slider = /<div class="image-slider[^"]*">([\s\S]*?)<\/div>/.exec(html);
   if (!slider) return [];
-  const urls = [...slider[1].matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  const urls = [...slider[1].matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => decodeAttr(m[1]));
   return [...new Set(urls)]
     .filter((u) => u.startsWith("/uploads/"))
     .map((u) => `${BOSTAD_BASE_URL}${u}`);

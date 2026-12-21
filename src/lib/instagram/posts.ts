@@ -422,7 +422,15 @@ export async function publishPost(post: InstagramPost, caption: string) {
   if (count === 0) throw new Error("Förslaget är redan publicerat eller bortvalt.");
 
   try {
-    const { mediaId, permalink } = await publishCarousel(slideUrls(post), caption);
+    // Första fotot bär köns banderoll och slutbilden står sist – de måste med.
+    // Övriga foton får falla bort om förmedlingens adress är trasig, så länge
+    // inlägget har minst tre foton kvar.
+    const urls = slideUrls(post);
+    const { mediaId, permalink, skipped } = await publishCarousel(urls, caption, {
+      optional: (i) => i > 0 && i < urls.length - 1,
+      minImages: Math.min(3, post.images.length) + 1,
+    });
+    if (skipped.length) console.warn(`[instagram] ${post.id} publicerat utan: ${skipped.join(" · ")}`);
     return prisma.instagramPost.update({
       where: { id: post.id },
       data: { status: "published", publishedAt: new Date(), decidedAt: new Date(), mediaId, permalink },

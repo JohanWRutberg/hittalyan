@@ -7,6 +7,7 @@ import { adminBan, adminDeleteUser, adminProposeInstagram, adminRunPoll, adminSe
 import { Crown, Plus } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PromptDialog } from "@/components/prompt-dialog";
 
 export function RunPollButton() {
   const t = useTranslations("admin");
@@ -62,6 +63,7 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
   const tu = useTranslations("admin.users");
   const [pending, start] = useTransition();
   const [confirming, setConfirming] = useState<"removePro" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"givePro" | "ban" | null>(null);
   if (isSelf) return <span className="text-xs text-muted">{tu("you")}</span>;
   const admin = user.role === "admin";
   return (
@@ -71,12 +73,8 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
         className="btn-ghost px-2 py-1.5"
         title={user.plan === "pro" ? t("removePro") : t("givePro")}
         onClick={() => {
-          if (user.plan === "pro") {
-            setConfirming("removePro");
-          } else {
-            const m = prompt(t("promptMonths", { name: user.name }), "3");
-            if (m !== null) start(() => adminSetPlan(user.id, "pro", m.trim() ? Number(m) : null));
-          }
+          if (user.plan === "pro") setConfirming("removePro");
+          else setAsking("givePro");
         }}
       >
         <Crown className={`size-4 ${user.plan === "pro" ? "text-amber-500" : ""}`} />
@@ -93,10 +91,7 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
           type="button"
           className="btn-ghost px-2 py-1.5"
           title={t("ban")}
-          onClick={() => {
-            const reason = prompt(t("banPrompt", { name: user.name }), t("banDefault"));
-            if (reason !== null) start(() => adminBan(user.id, reason));
-          }}
+          onClick={() => setAsking("ban")}
         >
           <ShieldOff className="size-4" />
         </button>
@@ -117,6 +112,30 @@ export function UserActions({ user, isSelf }: { user: { id: string; name: string
           start(() => (confirming === "delete" ? adminDeleteUser(user.id) : adminSetPlan(user.id, "free", null)))
         }
         onClose={() => setConfirming(null)}
+      />
+      <PromptDialog
+        open={asking !== null}
+        {...(asking === "ban"
+          ? {
+              icon: ShieldOff,
+              tone: "danger" as const,
+              title: t("banTitle", { name: user.name }),
+              label: t("banReason"),
+              defaultValue: t("banDefault"),
+              confirmLabel: t("ban"),
+              onConfirm: (reason: string) => start(() => adminBan(user.id, reason || t("banDefault"))),
+            }
+          : {
+              icon: Crown,
+              title: t("giveProTitle", { name: user.name }),
+              label: t("monthsLabel"),
+              description: t("monthsHint"),
+              type: "number" as const,
+              defaultValue: "3",
+              confirmLabel: t("givePro"),
+              onConfirm: (months: string) => start(() => adminSetPlan(user.id, "pro", months ? Number(months) : null)),
+            })}
+        onClose={() => setAsking(null)}
       />
     </div>
   );

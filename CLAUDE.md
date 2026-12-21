@@ -332,6 +332,13 @@ Utslagna knappar undantas – de har `disabled:cursor-not-allowed`. Klickbara el
 varken är knapp eller länk (kartans mosaikområden, filterpanelens rad) behöver klassen
 själva.
 
+**Aldrig webbläsarens `alert()`, `confirm()` eller `prompt()`.** De ser ut som ett
+systemfel och går inte att styla. Bekräftelser går genom `ConfirmDialog`, frågor
+efter ett värde genom `PromptDialog`, båda byggda på `ModalDialog`. ESLint stoppar
+dem (`no-alert`). Lägg aldrig en dialog inuti ett `<form>`: den har ett eget, och
+webbläsaren slänger formulär i formulär – då kan bekräftelseknappen skicka det
+yttre formuläret.
+
 - `text-accent` finns för att `text-brand-700` och `bg-brand-600` drar åt olika håll:
   accenttext måste bli **ljus** i mörkt läge medan knappar förblir mörka. Samma ramp
   kan inte tjäna båda.

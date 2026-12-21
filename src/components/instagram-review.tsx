@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Ban, Check, ExternalLink, Save, Send, Shuffle } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { chooseAction, publishAction, rerollAction, skipAction } from "@/app/(app)/instagram/[id]/actions";
 
 function postForm(id: string, token: string, extra: Record<string, string> = {}) {
@@ -20,7 +21,10 @@ function postForm(id: string, token: string, extra: Record<string, string> = {})
  */
 export function PublishForm({ id, token, caption }: { id: string; token: string; caption: string }) {
   const [state, action, pending] = useActionState(publishAction, undefined);
+  const [skipping, startSkip] = useTransition();
+  const [confirmingSkip, setConfirmingSkip] = useState(false);
   usePageLoading(pending, "Publicerar på Instagram");
+  usePageLoading(skipping, "Stoppar inlägget");
   if (state?.permalink !== undefined && !state.error) {
     return (
       <p className="rounded-xl border border-line bg-subtle p-4 text-sm">
@@ -33,47 +37,45 @@ export function PublishForm({ id, token, caption }: { id: string; token: string;
       </p>
     );
   }
+  // Bekräftelsen ligger utanför formuläret: den har ett eget <form>, och ett
+  // formulär i ett formulär slängs av webbläsaren – då hade dess knapp kunnat
+  // skicka det yttre formuläret, alltså publicera.
   return (
-    <form action={action} className="space-y-3">
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="t" value={token} />
-      <textarea
-        name="caption"
-        defaultValue={caption}
-        rows={14}
-        className="w-full rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed"
+    <>
+      <form action={action} className="space-y-3">
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="t" value={token} />
+        <textarea
+          name="caption"
+          defaultValue={caption}
+          rows={14}
+          className="w-full rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" name="intent" value="publish" disabled={pending} className="btn-primary">
+            <Send className="size-4" /> {pending ? "Publicerar …" : "Publicera nu"}
+          </button>
+          <button type="submit" name="intent" value="save" disabled={pending} className="btn-ghost">
+            <Save className="size-4" /> Spara texten
+          </button>
+          <button type="button" disabled={pending || skipping} className="btn-ghost text-muted" onClick={() => setConfirmingSkip(true)}>
+            <Ban className="size-4" /> Publicera inte
+          </button>
+        </div>
+        {state?.saved && <p className="text-sm text-accent">Texten är sparad.</p>}
+        {state?.error && <p className="text-sm text-danger">{state.error}</p>}
+      </form>
+      {/* Kan inte ångras, så det bekräftas först. */}
+      <ConfirmDialog
+        open={confirmingSkip}
+        icon={Ban}
+        title="Stoppa inlägget?"
+        description="Inget publiceras på den här tiden. Det går inte att ångra."
+        confirmLabel="Publicera inte"
+        onConfirm={() => startSkip(() => skipAction(postForm(id, token)))}
+        onClose={() => setConfirmingSkip(false)}
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" name="intent" value="publish" disabled={pending} className="btn-primary">
-          <Send className="size-4" /> {pending ? "Publicerar …" : "Publicera nu"}
-        </button>
-        <button type="submit" name="intent" value="save" disabled={pending} className="btn-ghost">
-          <Save className="size-4" /> Spara texten
-        </button>
-        <SkipButton id={id} token={token} />
-      </div>
-      {state?.saved && <p className="text-sm text-accent">Texten är sparad.</p>}
-      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
-    </form>
-  );
-}
-
-/** Stoppar inlägget utan att ta fram ett nytt. */
-function SkipButton({ id, token }: { id: string; token: string }) {
-  const [pending, start] = useTransition();
-  usePageLoading(pending, "Stoppar inlägget");
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      className="btn-ghost text-muted"
-      onClick={() => {
-        if (!confirm("Stoppa inlägget? Inget publiceras på den här tiden.")) return;
-        start(() => skipAction(postForm(id, token)));
-      }}
-    >
-      <Ban className="size-4" /> Publicera inte
-    </button>
+    </>
   );
 }
 

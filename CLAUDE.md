@@ -744,6 +744,14 @@ Koden ligger i `src/lib/instagram/`.
   bilden (banderollen), slutbilden och minst tre foton finns kvar. En enda trasig
   adress fällde förut hela inlägget, och en plats som misslyckats publiceras inte av
   sig själv igen – 09-inlägget 21 dec. blev aldrig av för en bild.
+- **Ett fel från Meta betyder inte att inlägget saknas.** 22 dec svarade
+  publiceringen 403 "Application request limit reached" (kod 4/2207051) i samma
+  sekund som inlägget kom upp på kontot. Efter ett fel letar `publishCarousel()`
+  därför efter inlägget bland kontots senaste (samma text, publicerat efter
+  starten). `recoverFailed()` stämmer av misslyckade platser mot kontot vid varje
+  körning, och `publishPost()` gör samma koll innan en misslyckad plats prövas
+  igen – annars blir "Försök igen" en dubblett. Statuskollen väntar 2,5 s före
+  första frågan, så att appens låga tak för anrop i utvecklingsläge räcker.
 - **Metas fel visas i sin helhet** (`describeGraphError()`): steg, kod/underkod, teknisk
   text och `fbtrace_id`. Användartexten är densamma för många olika fel och säger
   ingenting på egen hand.

@@ -95,8 +95,14 @@ async function checkImages(imageUrls: string[]): Promise<(string | null)[]> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Väntar tills Instagram hämtat och godkänt en behållare. */
+/**
+ * Väntar tills Instagram hämtat och godkänt en behållare. Första frågan väntar
+ * en stund, så att de flesta behållare är klara vid första frågan: att fråga om
+ * varje bild var 1,5:e sekund från start gav dussintals anrop per inlägg, och
+ * appens tak för anrop är lågt så länge den står i utvecklingsläge (kod 4).
+ */
 async function waitUntilReady(containerId: string, deadline: number) {
+  await sleep(2500);
   for (;;) {
     const { status_code, status } = await call<{ status_code?: string; status?: string }>(
       "GET",
@@ -109,8 +115,50 @@ async function waitUntilReady(containerId: string, deadline: number) {
       throw new Error(`Instagram kunde inte ta emot bilden (${status_code}${status ? `: ${status}` : ""})`);
     }
     if (Date.now() > deadline) throw new Error("Instagram blev inte klart med bilderna i tid");
-    await sleep(1500);
+    await sleep(2000);
   }
+}
+
+/** Texten som Instagram kan ha skrivit om: radbrytningar och blanksteg jämnas ut. */
+const sameText = (a: string, b: string) => {
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  return norm(a) === norm(b);
+};
+
+export interface PublishedMedia {
+  mediaId: string;
+  permalink: string | null;
+  publishedAt: Date;
+}
+
+/** Kontots senaste inlägg, nyast först. */
+export async function recentMedia(limit = 10): Promise<(PublishedMedia & { caption: string })[]> {
+  const config = instagramConfig();
+  if (!config) return [];
+  const { data } = await call<{ data?: { id: string; permalink?: string; timestamp: string; caption?: string }[] }>(
+    "GET",
+    `${config.userId}/media`,
+    { fields: "id,permalink,timestamp,caption", limit: String(limit) },
+    "kontots inlägg",
+  );
+  return (data ?? []).map((m) => ({
+    mediaId: m.id,
+    permalink: m.permalink ?? null,
+    publishedAt: new Date(m.timestamp),
+    caption: m.caption ?? "",
+  }));
+}
+
+/**
+ * Inlägget med den här texten, om det publicerats efter `since`. Meta kan svara
+ * med fel på publiceringen trots att inlägget gick ut – 22 dec svarade den 403
+ * "Application request limit reached" (kod 4/2207051) i samma sekund som
+ * inlägget kom upp på kontot. Utan den här kollen stod platsen som misslyckad,
+ * och "Försök igen" hade gett en dubblett.
+ */
+export function findPublished(media: (PublishedMedia & { caption: string })[], caption: string, since: Date): PublishedMedia | null {
+  const hit = media.find((m) => m.publishedAt.getTime() >= since.getTime() - 120_000 && sameText(m.caption, caption));
+  return hit ? { mediaId: hit.mediaId, permalink: hit.permalink, publishedAt: hit.publishedAt } : null;
 }
 
 /**
@@ -159,7 +207,21 @@ export async function publishCarousel(
   );
   await waitUntilReady(carousel.id, deadline);
 
-  const published = await call<{ id: string }>("POST", `${config.userId}/media_publish`, { creation_id: carousel.id }, "publiceringen");
-  const { permalink } = await call<{ permalink?: string }>("GET", published.id, { fields: "permalink" });
-  return { mediaId: published.id, permalink: permalink ?? null, skipped };
+  const startedAt = new Date();
+  let mediaId: string;
+  try {
+    mediaId = (await call<{ id: string }>("POST", `${config.userId}/media_publish`, { creation_id: carousel.id }, "publiceringen")).id;
+  } catch (err) {
+    // Felet kan vara falskt: titta efter inlägget innan det räknas som misslyckat.
+    await sleep(3000);
+    const found = findPublished(await recentMedia(5).catch(() => []), caption, startedAt);
+    if (!found) throw err;
+    console.warn(`[instagram] publicerat trots felet: ${(err as Error).message}`);
+    return { mediaId: found.mediaId, permalink: found.permalink, skipped };
+  }
+  // Adressen är en bonus. Inlägget är redan ute och får inte räknas som misslyckat.
+  const permalink = await call<{ permalink?: string }>("GET", mediaId, { fields: "permalink" }, "adressen")
+    .then((r) => r.permalink ?? null)
+    .catch(() => null);
+  return { mediaId, permalink, skipped };
 }

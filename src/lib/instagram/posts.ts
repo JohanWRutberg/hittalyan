@@ -5,7 +5,7 @@ import { DAY_MS, formatKr } from "@/lib/format";
 import { sendOwnerMail, sendOwnerNotice } from "@/lib/notify";
 import { MARKETS, type Market } from "@/lib/markets";
 import { captionOf, headlineOf } from "./caption";
-import { publishCarousel } from "./graph";
+import { findPublished, publishCarousel, recentMedia } from "./graph";
 import { BANNER_VERSION } from "./banners.generated";
 import { areaOf, type Region } from "./areas";
 import { MAX_PHOTOS, addressKey, areaKey, candidates, ranked, spread, type Candidate } from "./select";
@@ -375,8 +375,54 @@ export async function publishDue(now = new Date()) {
 /** Det som cron gör varje gång: skapar dagens platser och publicerar det som är dags. */
 export async function instagramTick(now = new Date()) {
   const planned = await planToday(now);
+  const recovered = await recoverFailed(now).catch((err) => {
+    console.error("[instagram] avstämningen misslyckades", err);
+    return 0;
+  });
   const published = await publishDue(now);
-  return { planned, published };
+  return { planned, recovered, published };
+}
+
+function markPublished(id: string, media: { mediaId: string; permalink: string | null; publishedAt: Date }) {
+  return prisma.instagramPost.update({
+    where: { id },
+    data: {
+      status: "published",
+      publishedAt: media.publishedAt,
+      decidedAt: media.publishedAt,
+      mediaId: media.mediaId,
+      permalink: media.permalink,
+      error: null,
+    },
+  });
+}
+
+/**
+ * Stämmer av misslyckade inlägg från senaste dygnet mot kontot. Meta kan svara
+ * med fel trots att inlägget gick ut (22 dec: 403, kod 4/2207051, och inlägget
+ * låg ute samma sekund). Står platsen kvar som misslyckad räknas lägenheten inte
+ * som publicerad, området vilar inte, och "Försök igen" ger en dubblett.
+ * Ett anrop till Meta, och bara när det finns något att stämma av.
+ */
+async function recoverFailed(now: Date) {
+  const failed = await prisma.instagramPost.findMany({
+    where: { status: "failed", createdAt: { gte: new Date(now.getTime() - 3 * DAY_MS) } },
+  });
+  if (failed.length === 0) return 0;
+  const media = await recentMedia(25);
+  let recovered = 0;
+  for (const post of failed) {
+    const found = findPublished(media, post.caption, post.createdAt);
+    if (!found) continue;
+    await markPublished(post.id, found);
+    recovered++;
+    const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
+    await sendOwnerNotice(`Instagram: inlägget gick ut trots felet`, [
+      `${MARKET_LABEL[post.market as Market] ?? post.market} (${listing ? headlineOf(listing) : post.listingId}) publicerades, fast Meta svarade med fel. Det står nu som publicerat – försök inte igen.`,
+      found.permalink ?? "",
+    ]);
+  }
+  return recovered;
 }
 
 /**
@@ -516,6 +562,13 @@ export async function publishPost(post: InstagramPost, caption: string) {
   ]);
   if (!listing?.active) throw new Error("Annonsen är borttagen hos förmedlingen. Välj en annan lägenhet.");
   if (published.size > 0) throw new Error("Den här lägenheten är redan publicerad på Instagram. Välj en annan.");
+
+  // En plats som misslyckats kan ändå ha gått ut (Meta svarar ibland fel trots
+  // att inlägget publicerats). Då ska "Försök igen" inte ge en dubblett.
+  if (post.status === "failed") {
+    const found = findPublished(await recentMedia(), post.caption, post.createdAt);
+    if (found) return markPublished(post.id, found);
+  }
 
   const { count } = await prisma.instagramPost.updateMany({
     where: { id: post.id, status: { in: OPEN } },

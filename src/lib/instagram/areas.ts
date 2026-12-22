@@ -1,31 +1,26 @@
 /**
  * Var lägenheterna i Instagraminläggen får ligga.
  *
- * Inläggen ska visa fina lägenheter i bra områden, och **aldrig** ett utsatt
+ * Inläggen får visa lägenheter i hela kommuner, men **aldrig** i ett utsatt
  * område. Därför finns tre spärrar som alla måste släppa igenom en annons:
  *
- * 1. **Bara godkända områden.** En kommun står antingen med i sin helhet
- *    (hela Stockholms län och Skåne) eller bara med namngivna stadsdelar
- *    (Göteborg, Uppsala, Malmö, Helsingborg). I en stadsdelskommun följer en
- *    annons utan stadsdel inte med: vi vet inte var den ligger. Kommuner som
- *    inte står här följer inte med alls.
- * 2. **En spärrlista per kommun** med Polisens utsatta områden och deras
- *    grannskap. Den gäller även i kommuner som står med i sin helhet, och den
- *    fångar stadsdelsnamn som råkar börja likadant som ett godkänt.
+ * 1. **Bara kommuner som står här.** De står med i sin helhet: hela Stockholms
+ *    län, Göteborg, Uppsala och Skåne med kranskommuner. Kommuner utanför
+ *    köernas regioner (Gävle, Västerås, Strängnäs …) följer inte med – de hade
+ *    fått fel hashtagg för regionen.
+ * 2. **En spärrlista per kommun** med Polisens utsatta och särskilt utsatta
+ *    områden, prövad mot både stadsdel och adress. Den ligger per kommun och
+ *    inte globalt: Österåker har en Gottsunda som inte har med Uppsalas att göra.
+ * 3. **En spärr på koordinaterna** (`NEVER_NEAR`), eftersom förmedlingens
+ *    stadsdelar ibland är större än Polisens områden: Visättravägen 32 står som
+ *    "Flemingsberg", och "Angered" omsluter Hjällbo och Hammarkullen.
  *
- * Spärrlistan ligger per kommun och inte globalt: Österåker har en Gottsunda som
- * inte har med Uppsalas att göra.
- *
- * **Stockholms län** följer Polisens lista ("Utsatta områden i polisregion
- * Stockholm", 2025-12-01) och spärrar bara de områdena, aldrig hela kommuner –
- * ägarens beslut 22 dec 2026. Förut stod bara namngivna stadsdelar i Stockholms
- * stad med, och Södertälje, Botkyrka, Huddinge, Järfälla, Sigtuna, Haninge med
- * flera inte alls; då klarade bara fem områden i hela länet reglerna. Polisens
- * områden är ibland mindre än förmedlingens stadsdelar (Sångvägen i Jakobsberg,
- * Granängsringen i Bollmora, Visättra i "Flemingsberg"). Därför finns en tredje
- * spärr på koordinaterna (`NEVER_NEAR`). Kommer en ny lägesbild, uppdatera
- * listorna här. Hellre en fin lägenhet för lite än ett inlägg
- * för mycket – är du osäker på ett område, lägg det i spärrlistan.
+ * Bara Polisens områden spärras, aldrig hela kommuner eller stadsdelar runt
+ * omkring – ägarens beslut 22 dec 2026. Förut stod bara namngivna stadsdelar
+ * med i Stockholm, Göteborg, Uppsala, Malmö och Helsingborg, och tolv kommuner i
+ * Stockholms län inte alls; då klarade fem områden i hela länet reglerna.
+ * Listorna följer Polisens lägesbild 2025-12-01 (regionerna Stockholm, Väst,
+ * Mitt och Syd). Kommer en ny, uppdatera listorna och mittpunkterna här.
  */
 
 export const REGIONS = ["stockholm", "goteborg", "uppsala", "skane"] as const;
@@ -40,9 +35,7 @@ export const REGION_NAME: Record<Region, string> = {
 
 interface KommunRule {
   region: Region;
-  /** Bara de här stadsdelarna. Utelämnad = hela kommunen. */
-  only?: string[];
-  /** Aldrig de här, även om de skulle matcha något godkänt. */
+  /** Polisens utsatta områden i kommunen. */
   never?: string[];
 }
 
@@ -53,53 +46,26 @@ const STOCKHOLM_NEVER = [
   "Rinkeby", "Tensta", "Hjulsta", "Husby", "Hagsätra", "Rågsved", "Bredäng", "Vårberg", "Hässelby Gård",
 ];
 
-const GOTEBORG_FINE = [
-  "Centrum", "Inom Vallgraven", "Vasastaden", "Lorensberg", "Johanneberg", "Guldheden", "Landala",
-  "Krokslätt", "Linnéstaden", "Olivedal", "Haga", "Annedal", "Masthugget", "Stigberget", "Majorna",
-  "Kungsladugård", "Änggården", "Slottsskogen", "Örgryte", "Bö", "Lunden", "Stampen", "Heden",
-  "Gårda", "Skår", "Kålltorp", "Torpa", "Kallebäck", "Härlanda", "Bagaregården", "Kärralund",
-  "Eriksberg", "Lindholmen", "Sannegården", "Kvillebäcken", "Lundbyvassen", "Södra Älvstranden",
-  "Frihamnen", "Askim", "Hovås", "Billdal", "Långedrag", "Önnered", "Fiskebäck", "Torslanda",
-  "Älvsborg",
-];
-
+/** Polisens utsatta och särskilt utsatta områden i Göteborg (2025). */
 const GOTEBORG_NEVER = [
-  "Angered", "Hammarkullen", "Hjällbo", "Gårdsten", "Gårdstensberget", "Lövgärdet", "Rannebergen",
-  "Eriksbo", "Biskopsgården", "Norra Biskopsgården", "Bergsjön", "Kortedala", "Tynnered",
-  "Grevegården", "Opaltorget", "Västra Frölunda", "Frölunda", "Länsmansgården", "Backa",
-  "Hisings Backa", "Selma Lagerlöfs torg", "Ruddalen", "Kaverös", "Skogome", "Flatås", "Kannebäck",
+  "Biskopsgården", "Hisings Backa", "Bergsjön", "Gårdsten", "Gårdstensberget", "Hammarkullen", "Hjällbo",
+  "Lövgärdet", "Tynnered", "Grevegården", "Opaltorget",
 ];
 
-const UPPSALA_FINE = [
-  "Centrum", "Fjärdingen", "Kåbo", "Luthagen", "Fålhagen", "Svartbäcken", "Tiundaområdet",
-  "Rosendal", "Kungsängen", "Norby", "Ekeby", "Polacksbacken", "Ulleråker", "Sunnersta", "Ultuna",
-  "Vårdsätra", "Storvreta", "Gamla Uppsala", "Librobäck", "Börjetull", "Salabacke", "Löten",
-  "Tunabackar", "Bergsbrunna", "Länna",
-];
+/** Polisens utsatta område i Uppsala (2025). */
+const UPPSALA_NEVER = ["Gottsunda"];
 
-const UPPSALA_NEVER = ["Gottsunda", "Valsätra", "Stenhagen", "Kvarngärdet", "Sävja", "Gränby", "Nyby"];
-
-const MALMO_FINE = [
-  "Västra Hamnen", "Limhamn", "Bunkeflostrand", "Klagshamn", "Hyllie", "Ribersborg", "Fridhem",
-  "Bellevue", "Slottsstaden", "Rönneholm", "Gamla Staden", "Innerstaden", "Centrum", "Davidshall",
-  "Nyhamnen", "Husie", "Oxie", "Tygelsjö", "Kulladal", "Sibbarp", "Djupadal", "Strandgården",
-];
-
+/**
+ * Polisens utsatta och särskilt utsatta områden i Malmö (2025). Herrgården,
+ * Törnrosen, Örtagården, Apelgården och Kryddgården är delar av Rosengård.
+ */
 const MALMO_NEVER = [
-  "Rosengård", "Herrgården", "Törnrosen", "Örtagården", "Apelgården", "Kryddgården", "Seved",
-  "Sofielund", "Södra Sofielund", "Lindängen", "Holma", "Kroksbäck", "Hermodsdal", "Nydala",
-  "Gullviksborg", "Augustenborg", "Fosie", "Bellevuegården", "Möllevången", "Södra Innerstaden",
+  "Rosengård", "Herrgården", "Törnrosen", "Örtagården", "Apelgården", "Kryddgården", "Nydala", "Hermodsdal",
+  "Lindängen", "Holma", "Kroksbäck", "Södra Sofielund", "Seved",
 ];
 
-const HELSINGBORG_FINE = [
-  "Centrum", "Norr", "Tågaborg", "Olympia", "Slottshöjden", "Ringstorp", "Råå", "Pålsjö", "Laröd",
-  "Hittarp", "Domsten", "Viken", "Rydebäck", "Ödåkra", "Påarp", "Mörarp", "Gustavslund",
-];
-
-const HELSINGBORG_NEVER = [
-  "Drottninghög", "Dalhem", "Planteringen", "Husensjö", "Fredriksdal", "Närlunda", "Söder",
-  "Adolfsberg", "Elineberg",
-];
+/** Polisens utsatta områden i Helsingborg (2025). */
+const HELSINGBORG_NEVER = ["Dalhem", "Drottninghög", "Fredriksdal", "Söder"];
 
 const RULES: Record<string, KommunRule> = {
   // Stockholms län. Spärrlistorna är Polisens områden, se överst.
@@ -131,7 +97,7 @@ const RULES: Record<string, KommunRule> = {
   Österåker: whole("stockholm"),
 
   // Göteborg med kranskommuner
-  Göteborg: { region: "goteborg", only: GOTEBORG_FINE, never: GOTEBORG_NEVER },
+  Göteborg: whole("goteborg", GOTEBORG_NEVER),
   Mölndal: whole("goteborg"),
   Partille: whole("goteborg"),
   Kungsbacka: whole("goteborg"),
@@ -145,7 +111,7 @@ const RULES: Record<string, KommunRule> = {
   Alingsås: whole("goteborg"),
 
   // Uppsala med kranskommuner
-  Uppsala: { region: "uppsala", only: UPPSALA_FINE, never: UPPSALA_NEVER },
+  Uppsala: whole("uppsala", UPPSALA_NEVER),
   Knivsta: whole("uppsala"),
   Enköping: whole("uppsala"),
   Håbo: whole("uppsala"),
@@ -154,10 +120,11 @@ const RULES: Record<string, KommunRule> = {
   Heby: whole("uppsala"),
   Älvkarleby: whole("uppsala"),
 
-  // Skåne. Landskrona står inte med: centrum och Öster är utsatta områden.
-  Malmö: { region: "skane", only: MALMO_FINE, never: MALMO_NEVER },
-  Helsingborg: { region: "skane", only: HELSINGBORG_FINE, never: HELSINGBORG_NEVER },
-  Kristianstad: whole("skane", ["Gamlegården", "Charlottesborg", "Näsby"]),
+  // Skåne
+  Malmö: whole("skane", MALMO_NEVER),
+  Helsingborg: whole("skane", HELSINGBORG_NEVER),
+  Kristianstad: whole("skane", ["Gamlegården"]),
+  Landskrona: whole("skane", ["Karlslund"]),
   Lund: whole("skane"),
   Bjuv: whole("skane"),
   Bromölla: whole("skane"),
@@ -241,6 +208,28 @@ const NEVER_NEAR: { name: string; lat: number; lng: number; radius: number }[] =
   { name: "Lina", lat: 59.2108, lng: 17.5918, radius: 650 },
   { name: "Ronna", lat: 59.2022, lng: 17.5898, radius: 600 },
   { name: "Saltskog", lat: 59.1794, lng: 17.6308, radius: 500 },
+
+  // Göteborg
+  { name: "Biskopsgården", lat: 57.7262, lng: 11.8891, radius: 900 },
+  { name: "Hisings Backa", lat: 57.7476, lng: 11.9828, radius: 700 },
+  { name: "Västra Bergsjön", lat: 57.7596, lng: 12.0547, radius: 700 },
+  { name: "Östra Bergsjön", lat: 57.7558, lng: 12.0608, radius: 700 },
+  { name: "Gårdsten", lat: 57.804, lng: 12.03, radius: 600 },
+  { name: "Hammarkullen", lat: 57.78, lng: 12.0366, radius: 600 },
+  { name: "Hjällbo", lat: 57.7692, lng: 12.021, radius: 600 },
+  { name: "Lövgärdet", lat: 57.8155, lng: 12.0407, radius: 500 },
+  { name: "Tynnered/Grevegården/Opaltorget", lat: 57.6442, lng: 11.8995, radius: 800 },
+  // Uppsala
+  { name: "Gottsunda", lat: 59.8092, lng: 17.6262, radius: 800 },
+  // Skåne
+  { name: "Rosengård", lat: 55.5873, lng: 13.0469, radius: 900 },
+  { name: "Nydala/Hermodsdal/Lindängen", lat: 55.5646, lng: 13.0172, radius: 1000 },
+  { name: "Holma/Kroksbäck", lat: 55.5745, lng: 12.9783, radius: 800 },
+  { name: "Södra Sofielund/Seved", lat: 55.5829, lng: 13.0149, radius: 500 },
+  { name: "Dalhem/Drottninghög/Fredriksdal", lat: 56.0631, lng: 12.7338, radius: 1000 },
+  { name: "Söder (Helsingborg)", lat: 56.0334, lng: 12.6864, radius: 500 },
+  { name: "Gamlegården", lat: 56.0588, lng: 14.1577, radius: 500 },
+  { name: "Karlslund", lat: 55.8911, lng: 12.8386, radius: 500 },
 ];
 
 /** Avstånd i meter, tillräckligt noga på några kilometer. */
@@ -292,10 +281,6 @@ export function areaOf(l: {
   const district = norm(l.stadsdel ?? "");
   const address = norm(l.gatuadress ?? "");
   if (rule.never?.some((n) => mentionsName(district, n) || mentionsName(address, n))) return null;
-  if (rule.only) {
-    if (!district) return null;
-    if (!rule.only.some((n) => startsWithName(district, n))) return null;
-  }
   return rule.region;
 }
 

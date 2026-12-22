@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { dayAgo, formatClock, formatDate, formatDateTime, formatStamp } from "@/lib/format";
-import { InstagramPropose, RunPollButton, UserActions } from "@/components/admin-client";
+import { InstagramPropose, InstagramReplan, RunPollButton, UserActions } from "@/components/admin-client";
 import { FadeIn } from "@/components/motion";
 import { describePlan, planState } from "@/lib/plan";
 import type { Locale } from "@/i18n/config";
@@ -115,8 +115,9 @@ export default async function AdminPage() {
         <div className="border-b border-line px-6 py-4">
           <h2 className="text-lg font-semibold">{t("instagram.title")}</h2>
           <p className="text-sm text-muted">{t("instagram.lead")}</p>
-          <div className="mt-3">
+          <div className="mt-3 space-y-2">
             <InstagramPropose markets={MARKETS.map((m) => ({ value: m, label: MARKET_LABEL[m] }))} />
+            <InstagramReplan />
           </div>
         </div>
         {igPosts.length === 0 ? (

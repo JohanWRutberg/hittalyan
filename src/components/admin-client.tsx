@@ -3,8 +3,8 @@
 import { useActionState, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { RefreshCw, ShieldOff, ShieldCheck, Trash2, UserCog } from "lucide-react";
-import { adminBan, adminDeleteUser, adminProposeInstagram, adminRunPoll, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
-import { Crown, Plus } from "lucide-react";
+import { adminBan, adminDeleteUser, adminProposeInstagram, adminReplanInstagram, adminRunPoll, adminSetPlan, adminSetRole, adminUnban } from "@/app/(app)/actions";
+import { Crown, Plus, Shuffle } from "lucide-react";
 import { usePageLoading } from "@/lib/page-loading";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PromptDialog } from "@/components/prompt-dialog";
@@ -55,6 +55,40 @@ export function InstagramPropose({ markets, listingId }: { markets?: { value: st
       )}
       {state?.error && <span className="text-sm text-danger">{state.error}</span>}
     </form>
+  );
+}
+
+/**
+ * Nya alternativ för dagens platser som inte gått ut, och ett nytt mail. Kräver
+ * bekräftelse: ägarens val och ändrade text i de platserna ersätts.
+ */
+export function InstagramReplan() {
+  const t = useTranslations("admin.instagram");
+  const [state, setState] = useState<Awaited<ReturnType<typeof adminReplanInstagram>>>(undefined);
+  const [pending, start] = useTransition();
+  const [confirming, setConfirming] = useState(false);
+  usePageLoading(pending, t("replanning"));
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" disabled={pending} className="btn-ghost px-3 py-1.5 text-sm" onClick={() => setConfirming(true)}>
+        <Shuffle className="size-4" /> {t("replan")}
+      </button>
+      {state?.summary && <span className="text-sm text-accent">{state.summary}</span>}
+      {state?.error && <span className="text-sm text-danger">{state.error}</span>}
+      <ConfirmDialog
+        open={confirming}
+        title={t("replanTitle")}
+        description={t("replanBody")}
+        confirmLabel={t("replan")}
+        tone="neutral"
+        icon={Shuffle}
+        onConfirm={() => {
+          setConfirming(false);
+          start(async () => setState(await adminReplanInstagram()));
+        }}
+        onClose={() => setConfirming(false)}
+      />
+    </div>
   );
 }
 

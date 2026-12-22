@@ -671,17 +671,19 @@ Koden ligger i `src/lib/instagram/`.
   av sig själv. Adminportalen visar den därför som "Publiceras 18:00" med länken
   "Ändra", inte "Väntar på beslut". Det gör bara förslag som tagits fram för hand.
   Klockslagen visas i svensk tid (`formatStamp()`, `formatClock()`); servern kör i UTC.
-- **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden och har
-  en spärrlista per kommun. **Stockholms län är med i sin helhet**, Stockholms stad
-  inräknad, och bara Polisens utsatta och särskilt utsatta områden (lägesbilden
-  2025-12-01) spärras – ägarens beslut 22 dec 2026: aldrig hela kommuner. Förut stod
-  bara namngivna stadsdelar i Stockholm med och tolv kommuner inte alls, och då
-  klarade fem områden i hela länet reglerna. Polisens områden spärras både på namn
-  (stadsdel och adress) och på **koordinater** (`NEVER_NEAR`, mittpunkt och radie):
-  förmedlingens stadsdelar är ibland större än Polisens områden – Visättravägen 32 står
-  som "Flemingsberg". Göteborg, Uppsala, Malmö och Helsingborg har kvar sina
-  namngivna stadsdelar. Spärrlistan ligger per kommun: Österåker har en Gottsunda.
-  Kommer en ny lägesbild från Polisen, uppdatera listorna och mittpunkterna.
+- **Aldrig utsatta områden.** `areas.ts` släpper igenom **hela kommuner** – hela
+  Stockholms län, Göteborg, Uppsala och Skåne med kranskommuner – och spärrar bara
+  Polisens utsatta och särskilt utsatta områden (lägesbilden 2025-12-01, regionerna
+  Stockholm, Väst, Mitt och Syd). Ägarens beslut 22 dec 2026: aldrig hela kommuner
+  eller stadsdelar runt omkring. Förut stod bara namngivna stadsdelar med i
+  Stockholm, Göteborg, Uppsala, Malmö och Helsingborg och tolv kommuner i Stockholms
+  län inte alls, och då klarade fem områden i hela länet reglerna. Områdena spärras
+  både på namn (stadsdel och adress, per kommun: Österåker har en Gottsunda) och på
+  **koordinater** (`NEVER_NEAR`, mittpunkt och radie), eftersom förmedlingens
+  stadsdelar ibland är större än Polisens områden – Visättravägen 32 står som
+  "Flemingsberg". Kommuner utanför köernas regioner (Gävle, Västerås) står inte med:
+  de hade fått fel regionhashtagg. Kommer en ny lägesbild, uppdatera listorna och
+  mittpunkterna.
 - **Innerstaden först** (`tierOf()` i `areas.ts`). Varje kommun har nivåer från 0
   (Vasastaden, Östermalm, Södermalm, Kungsholmen, Gamla stan …) och utåt (Essingeöarna,
   Hammarbyhöjden, Johanneshov; sedan Bromma och söderort; sedan kranskommunerna). Samma
@@ -714,6 +716,10 @@ Koden ligger i `src/lib/instagram/`.
   första bildens adress, så att en omritad banderoll inte döljs av CDN:ets cache. Text går inte att rita på Vercel – funktionerna har inga
   typsnitt – så banderollerna ritas i förväg av `node scripts/instagram/banners.mjs`
   till `banners.generated.ts`. Kör om skriptet i stället för att redigera filen.
+- **Nya förslag mitt på dagen.** "Nya förslag för dagens inlägg" i adminportalen
+  (`replanToday()`) ger dagens platser som inte gått ut nya alternativ enligt
+  reglerna som gäller nu, och skickar ett nytt mail. För när reglerna ändrats efter
+  morgonens mail. Ersätter ägarens val och ändrade text, och kräver bekräftelse.
 - **Fler förslag för hand.** Adminportalen har en knapp per kö, och annonssidan en
   "Föreslå på Instagram" för admin. Sådana förslag har `manual` satt och saknar
   `slotAt`: de publiceras bara när någon klickar, och läggs undan efter tre dagar.

@@ -13,7 +13,7 @@ import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
 import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
-import { proposeManual, reviewPath } from "@/lib/instagram/posts";
+import { proposeManual, replanToday, reviewPath } from "@/lib/instagram/posts";
 import { MARKET_LABEL } from "@/lib/instagram/schedule";
 import { MARKETS, type Market } from "@/lib/markets";
 
@@ -192,6 +192,18 @@ export async function adminProposeInstagram(_prev: ActionState, form: FormData):
   }
   revalidatePath("/admin");
   redirect(reviewPath(post));
+}
+
+/** Nya alternativ för dagens Instagramplatser som inte gått ut, och ett nytt mail. */
+export async function adminReplanInstagram(): Promise<ActionState> {
+  await requireAdmin();
+  const t = await getTranslations("admin.instagram");
+  const r = await replanToday();
+  revalidatePath("/admin");
+  if (r.status !== "replanned") return { error: t(r.status === "none" ? "replanNone" : "replanUnchanged") };
+  return r.mailed
+    ? { ok: true, summary: t("replanned", { count: r.count }) }
+    : { error: t("replanNoMail", { count: r.count, error: r.mailError ?? "" }) };
 }
 
 export async function adminRunPoll(): Promise<ActionState> {

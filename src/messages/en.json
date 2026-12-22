@@ -790,7 +790,15 @@
       "noneInMarket": "No suitable listings in {market} right now.",
       "notEligible": "Can't be shown on Instagram: the area, number of photos, last day or queue doesn't meet the rules.",
       "alreadyProposed": "Already proposed for Instagram ({status}).",
-      "change": "Change"
+      "change": "Change",
+      "replan": "New proposals for today's posts",
+      "replanning": "Finding new proposals …",
+      "replanTitle": "New proposals for today's posts?",
+      "replanBody": "Today's posts that haven't gone out get new options under the current rules, and a new email is sent. Your choice and any edited text in them are replaced.",
+      "replanned": "{count, plural, one {One post got} other {# posts got}} new proposals. The email has been sent.",
+      "replanNoMail": "{count, plural, one {One post got} other {# posts got}} new proposals, but the email failed: {error}",
+      "replanNone": "No posts left to publish today.",
+      "replanUnchanged": "No listings meet the rules – the posts are unchanged."
     }
   },
   "errors": {

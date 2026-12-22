@@ -79,10 +79,10 @@ export interface CandidateOptions {
   /** Alla dörrar, inte bara den bästa per hus. */
   allDoors?: boolean;
   /**
-   * Inlägg vars alternativ inte ska räknas som upptagna – det inlägg som får
-   * nya alternativ, så att det inte tävlar med sig självt.
+   * Inlägg vars alternativ inte ska räknas som upptagna – de inlägg som får
+   * nya alternativ, så att de inte tävlar med sig själva.
    */
-  ignorePostId?: string;
+  ignorePostId?: string | string[];
   /**
    * Räkna inte andra öppna inläggs alternativ som upptagna. För ett förslag
    * på en bestämd annons: att den står som alternativ någon annanstans hindrar
@@ -121,6 +121,8 @@ const UPCOMING = ["pending", "publishing"];
 export async function candidates(now = new Date(), opts: CandidateOptions = {}): Promise<Candidate[]> {
   const { market, allDoors = false, ignorePostId, includeOpen = false } = opts;
   const t = now.getTime();
+  const ignored = [ignorePostId ?? []].flat();
+  const notIgnored = ignored.length ? { id: { notIn: ignored } } : {};
   const [rows, published, open, recent] = await Promise.all([
     prisma.listing.findMany({
       where: {
@@ -141,12 +143,12 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     includeOpen
       ? Promise.resolve([])
       : prisma.instagramPost.findMany({
-          where: { status: { in: OPEN }, ...(ignorePostId ? { id: { not: ignorePostId } } : {}) },
+          where: { status: { in: OPEN }, ...notIgnored },
           select: { listingId: true, options: true },
         }),
     prisma.instagramPost.findMany({
       where: {
-        ...(ignorePostId ? { id: { not: ignorePostId } } : {}),
+        ...notIgnored,
         OR: [
           { status: "published", publishedAt: { gte: new Date(t - AREA_REST_DAYS * DAY_MS) } },
           { status: { in: UPCOMING } },

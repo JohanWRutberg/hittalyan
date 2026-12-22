@@ -790,7 +790,15 @@
       "noneInMarket": "Inga lämpliga annonser i {market} just nu.",
       "notEligible": "Kan inte visas på Instagram: området, antalet bilder, sista dagen eller kön stämmer inte med reglerna.",
       "alreadyProposed": "Redan föreslagen på Instagram ({status}).",
-      "change": "Ändra"
+      "change": "Ändra",
+      "replan": "Nya förslag för dagens inlägg",
+      "replanning": "Tar fram nya förslag …",
+      "replanTitle": "Nya förslag för dagens inlägg?",
+      "replanBody": "Dagens inlägg som inte gått ut får nya alternativ enligt reglerna som gäller nu, och ett nytt mail skickas. Ditt val och en ändrad text i dem ersätts.",
+      "replanned": "{count, plural, one {Ett inlägg fick} other {# inlägg fick}} nya förslag. Mailet är skickat.",
+      "replanNoMail": "{count, plural, one {Ett inlägg fick} other {# inlägg fick}} nya förslag, men mailet gick inte iväg: {error}",
+      "replanNone": "Inga inlägg kvar att publicera i dag.",
+      "replanUnchanged": "Inga lägenheter klarar reglerna – inläggen är oförändrade."
     }
   },
   "errors": {

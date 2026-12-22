@@ -69,7 +69,7 @@ export default async function AdminPage() {
       where: { status: { not: "rejected" } },
       orderBy: { createdAt: "desc" },
       take: 8,
-      select: { id: true, token: true, status: true, caption: true, createdAt: true, permalink: true, error: true, market: true, slotAt: true },
+      select: { id: true, token: true, status: true, caption: true, createdAt: true, permalink: true, error: true, market: true, slotAt: true, manual: true },
     }),
   ]);
   const [active, totalListings, activeWatches, sentNotifications, pendingNotifications] = stats;
@@ -130,8 +130,8 @@ export default async function AdminPage() {
               const known = ["pending", "publishing", "published", "expired", "failed"].includes(p.status);
               // En plats i schemat har redan ett val (alternativ 1 eller ägarens) och går ut
               // av sig själv – den väntar inte på något beslut. Det gör bara förslag som
-              // tagits fram för hand.
-              const scheduled = p.status === "pending" && p.slotAt != null;
+              // tagits fram för hand, och platser som hålls för att alla områden nyligen visats.
+              const scheduled = p.status === "pending" && p.slotAt != null && !p.manual;
               return (
                 <li
                   key={p.id}

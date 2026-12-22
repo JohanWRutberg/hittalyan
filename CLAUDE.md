@@ -646,9 +646,11 @@ Koden ligger i `src/lib/instagram/`.
 - **Ägaren får förslagen kl. 7** (`planToday()`): dagens platser skapas med fem
   alternativ var (`options`), och ett mail med alla alternativ går till
   `CONTACT_EMAIL`. Har en kö två platser samma dag delas dess bästa lägenheter ut
-  varannan, så att ingen lägenhet står på två platser. Mailet går bara ut när något
-  skapats – en kö utan lägenheter ger inte ett mail varje halvtimme, den nämns i
-  morgonens mail och platsen hoppas över.
+  varannan, så att ingen lägenhet står på två platser. Mailet går ut **varje
+  morgon**, också när ingenting gick att skapa – då med förklaringen. Det bokförs i
+  `InstagramPlanMail` (en rad per svensk dag), så att en tom dag inte ger ett mail
+  varje halvtimme. Förut gick mailet bara ut när något skapats, och 22 dec kom inget
+  alls: det gick inte att se skillnad på "inget att visa" och "något är trasigt".
 - **Granskningssidan** `/instagram/<id>?t=<nyckel>` – länken i mailet. Där väljs ett
   av alternativen (`choose()`), "Föreslå nya" slumpar fram fem andra (`reroll()`),
   texten går att ändra och spara, "Publicera nu" går ut direkt och "Publicera inte"
@@ -695,8 +697,12 @@ Koden ligger i `src/lib/instagram/`.
   som inte valdes vilar i `PROPOSAL_REST_DAYS` (3) dagar, annars toppar samma
   lägenhet varje morgon. Vilan går före innerstadsnivån i sorteringen. Ett område
   står högst en gång per dag och kö, både inom ett inlägg och mellan dagens
-  platser. Ett nyligen publicerat område blir **aldrig alternativ 1**, som går ut av
-  sig självt; finns inget annat blir platsen tom.
+  platser. Ett nyligen publicerat område blir **aldrig alternativ 1** i en plats som
+  går ut av sig själv. Finns bara vilande områden **hålls** platsen i stället
+  (`manual` med `slotAt`): den får de vilande områdena, längst sedan visat först,
+  men publiceras bara om ägaren klickar, och mailet säger det. Stockholm har ofta
+  bara fem–sex godkända områden med fyra bilder, och 22 dec hade alla visats
+  senaste veckan – då blev båda platserna tomma.
 - **Köns banderoll** i övre vänstra hörnet av första bilden, med förmedlingens hela
   namn: "Stockholms / Bostadsförmedling" och "Uppsala / Bostadsförmedling" på två
   rader, "Boplats Väst", "Boplats Syd" och "HomeQ" på en. `BANNER_VERSION` står i
@@ -707,6 +713,8 @@ Koden ligger i `src/lib/instagram/`.
   "Föreslå på Instagram" för admin. Sådana förslag har `manual` satt och saknar
   `slotAt`: de publiceras bara när någon klickar, och läggs undan efter tre dagar.
   Annonssidan säger också om annonsen inte klarar reglerna eller redan föreslagits.
+  `manual` betyder alltså "publiceras bara när någon klickar", inte bara "för hand":
+  `publishDue()` hoppar över dem, och adminportalen visar dem som "Väntar på beslut".
 - **Länk i bio.** Länkar i inläggstexter går inte att klicka på. Profilens länk ska
   peka på `https://www.hittalyan.se/instagram`, som listar de publicerade inläggen och
   leder vidare till varje annons.

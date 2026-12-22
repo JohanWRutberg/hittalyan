@@ -356,7 +356,9 @@ model InstagramPost {
   images      String[]
   /// Hemlig nyckel i godkännandelänken. Länken fungerar utan inloggning.
   token       String
-  /// Framtaget för hand i adminportalen eller på annonssidan, utöver schemat.
+  /// Publiceras bara när någon klickar, aldrig av sig självt. Satt för förslag
+  /// som tagits fram för hand (utan `slotAt`), och för en plats i schemat där
+  /// alla lägenheter ligger i områden som nyligen visats (med `slotAt`).
   manual      Boolean   @default(false)
   createdAt   DateTime  @default(now())
   decidedAt   DateTime?
@@ -369,4 +371,14 @@ model InstagramPost {
   @@index([listingId])
   /// En plats i schemat skapas en gång, även om två anrop kommer samtidigt.
   @@unique([market, slotAt])
+}
+
+/// Morgonmailet med dagens Instagramförslag, ett per dag och svensk dag. Mailet
+/// går ut när dagens platser skapas, men också när inga kunde skapas – annars
+/// syns inte skillnaden mellan "inget att visa" och "något är trasigt". Raden
+/// gör att det senare bara skickas en gång, inte varje halvtimme.
+model InstagramPlanMail {
+  /// Dagen i svensk tid, "2026-12-22".
+  day    String   @id
+  sentAt DateTime @default(now())
 }

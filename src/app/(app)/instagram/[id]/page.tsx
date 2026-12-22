@@ -45,9 +45,13 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
   const options = post.options.map((oid) => byId.get(oid)).filter((l) => l != null);
   const slides = slidePaths(post);
   const label = MARKET_LABEL[post.market as Market] ?? post.market ?? "";
-  const autoNote =
-    post.status === "pending" && post.slotAt
-      ? `Publiceras automatiskt ${slotWhen(post.slotAt)} om du inte gör något.`
+  // En hållen plats (`manual` med `slotAt`) har bara områden som nyligen visats
+  // och går inte ut av sig själv.
+  const scheduled = post.status === "pending" && post.slotAt != null && !post.manual;
+  const autoNote = scheduled
+    ? `Publiceras automatiskt ${slotWhen(post.slotAt!)} om du inte gör något.`
+    : open && post.manual && post.slotAt
+      ? "Publiceras inte av sig själv: alla lägenheter som klarar reglerna ligger i områden som visats senaste veckan. Klicka Publicera nu om du vill ha någon av dem ändå – annars hoppas platsen över."
       : open && post.manual
         ? "Framtaget för hand – publiceras bara när du klickar Publicera nu."
         : undefined;
@@ -59,7 +63,7 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
           Instagram · {label}
           {post.slotAt ? ` · ${slotWhen(post.slotAt)}` : ""} ·{" "}
           {/* En plats i schemat har redan ett val och går ut av sig själv. */}
-          {post.status === "pending" && post.slotAt ? "Schemalagd" : (STATUS[post.status] ?? post.status)}
+          {scheduled ? "Schemalagd" : (STATUS[post.status] ?? post.status)}
         </p>
         <h1 className="text-2xl font-bold">{listing ? headlineOf(listing) : post.listingId}</h1>
         {listing && (
@@ -76,7 +80,7 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="font-semibold">Välj lägenhet</h2>
-              <p className="text-sm text-muted">Den valda publiceras. Väljer du ingen blir det alternativ 1.</p>
+              <p className="text-sm text-muted">{post.manual ? "Den valda publiceras när du klickar Publicera nu." : "Den valda publiceras. Väljer du ingen blir det alternativ 1."}</p>
             </div>
             <RerollButton id={post.id} token={post.token} />
           </div>

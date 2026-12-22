@@ -39,6 +39,12 @@ export interface Candidate {
    * få förslag – men de kommer sist.
    */
   rest: number;
+  /**
+   * När området senast visades, för det som vilar (`rest` 2): publiceringen
+   * eller platsen det står på tur för. Det som visades längst sedan kommer
+   * först när bara vilande områden finns kvar. 0 för det som inte vilar.
+   */
+  shownAt: number;
 }
 
 /** Området: kommun och stadsdel. "Väsjön, Sollentuna", "Stavsnäs, Värmdö", "Lund". */
@@ -148,7 +154,7 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
           { createdAt: { gte: new Date(t - PROPOSAL_REST_DAYS * DAY_MS) } },
         ],
       },
-      select: { listingId: true, options: true, status: true, createdAt: true },
+      select: { listingId: true, options: true, status: true, createdAt: true, publishedAt: true, slotAt: true },
     }),
   ]);
   const usedIds = new Set([...published.map((p) => p.listingId), ...open.flatMap((p) => [p.listingId, ...p.options])]);
@@ -164,7 +170,15 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
   const pick = (ids: Iterable<string>) => [...ids].flatMap((id) => byId.get(id) ?? []);
   // Husen räknas på adressen, så att en annan dörr i samma hus inte kommer tillbaka.
   const usedAddresses = new Set(pick(usedIds).map(addressKey));
-  const restingAreas = new Set(pick(resting.map((p) => p.listingId)).map(areaKey));
+  // Området och när det senast visades. Det som står på tur räknas till sin tid.
+  const restingAreas = new Map<string, number>();
+  for (const p of resting) {
+    const l = byId.get(p.listingId);
+    if (!l) continue;
+    const at = (p.publishedAt ?? p.slotAt ?? p.createdAt).getTime();
+    const area = areaKey(l);
+    restingAreas.set(area, Math.max(at, restingAreas.get(area) ?? 0));
+  }
   const proposedHouses = new Set(pick(proposed).map(addressKey));
   const best = new Map<string, Candidate>();
   for (const listing of rows) {
@@ -173,8 +187,9 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     if (usedAddresses.has(key)) continue;
     const region = areaOf(listing);
     if (!region) continue;
-    const rest = restingAreas.has(areaKey(listing)) ? 2 : proposedHouses.has(key) ? 1 : 0;
-    const candidate = { listing, region, score: scoreOf(listing, t), tier: tierOf(listing), rest };
+    const shownAt = restingAreas.get(areaKey(listing)) ?? 0;
+    const rest = shownAt ? 2 : proposedHouses.has(key) ? 1 : 0;
+    const candidate = { listing, region, score: scoreOf(listing, t), tier: tierOf(listing), rest, shownAt };
     const seen = best.get(allDoors ? listing.id : key);
     if (!seen || candidate.score > seen.score) best.set(allDoors ? listing.id : key, candidate);
   }
@@ -182,14 +197,15 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
 }
 
 /**
- * Det som inte vilar först, sedan mest centrala. Inom en nivå de bästa först,
+ * Det som inte vilar först, och av det som vilar det som visades längst sedan.
+ * Sedan mest centrala. Inom en nivå de bästa först,
  * eller i slumpad ordning med `shuffle` – för "Föreslå nya", som ska ge något
  * annat än förra gången men fortfarande gå från innerstaden och utåt.
  */
 export function ranked(list: Candidate[], { shuffle = false, random = Math.random } = {}): Candidate[] {
   const jitter = new Map(list.map((c) => [c, shuffle ? random() : 0]));
   return [...list].sort(
-    (a, b) => a.rest - b.rest || a.tier - b.tier || (shuffle ? jitter.get(a)! - jitter.get(b)! : b.score - a.score),
+    (a, b) => a.rest - b.rest || a.shownAt - b.shownAt || a.tier - b.tier || (shuffle ? jitter.get(a)! - jitter.get(b)! : b.score - a.score),
   );
 }
 
@@ -202,16 +218,23 @@ export function ranked(list: Candidate[], { shuffle = false, random = Math.rando
  *
  * Ett nyligen publicerat område (`rest` 2) blir aldrig alternativ 1, eftersom
  * alternativ 1 publiceras av sig självt. Det får stå längre ned och väljas
- * medvetet. Finns inget annat blir platsen tom och hoppas över.
+ * medvetet. Finns inget annat blir platsen tom – utom med `restingFirst`, för
+ * ett inlägg som inte publiceras av sig självt (se `planToday()`).
  */
-export function spread(list: Candidate[], slots: number, perSlot: number, takenAreas: Iterable<string> = []): Candidate[][] {
+export function spread(
+  list: Candidate[],
+  slots: number,
+  perSlot: number,
+  takenAreas: Iterable<string> = [],
+  { restingFirst = false } = {},
+): Candidate[][] {
   const out: Candidate[][] = Array.from({ length: slots }, () => []);
   const taken = new Set(takenAreas);
   for (const c of list) {
     if (out.every((s) => s.length >= perSlot)) break;
     const area = areaKey(c.listing);
     if (taken.has(area)) continue;
-    const open = out.filter((s) => s.length < perSlot && (c.rest < 2 || s.length > 0));
+    const open = out.filter((s) => s.length < perSlot && (restingFirst || c.rest < 2 || s.length > 0));
     if (open.length === 0) continue;
     // Den plats som har minst, och den tidigaste vid lika: 0, 1, 0, 1 …
     const slot = open.reduce((best, cur) => (cur.length < best.length ? cur : best));

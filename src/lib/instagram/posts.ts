@@ -93,6 +93,8 @@ const isDuplicate = (err: unknown) => (err as { code?: string }).code === "P2002
 interface Planned {
   post: InstagramPost;
   options: Candidate[];
+  /** Publiceras inte av sig självt: alla alternativ ligger i områden som nyligen visats. */
+  held: boolean;
 }
 
 /**
@@ -105,6 +107,12 @@ interface Planned {
  * lägenheter ut varannan, så att båda får bra alternativ. Ett område står
  * högst en gång under dagen, varken två gånger i ett inlägg eller i båda
  * (`spread()`).
+ *
+ * Ligger alla lägenheter som klarar reglerna i områden som nyligen visats
+ * skapas platsen ändå, men **hålls** (`manual`): den publiceras bara om ägaren
+ * klickar. Stockholm har ofta bara en handfull godkända områden med tillräckligt
+ * många bilder, och 22 dec var alla fem publicerade senaste veckan – då blev
+ * båda platserna tomma och inget mail gick ut.
  */
 export async function planToday(now = new Date()) {
   if (stockholmClock(now).hour < PROPOSAL_HOUR) return { status: "early" as const };
@@ -125,28 +133,46 @@ export async function planToday(now = new Date()) {
   for (const market of MARKETS) {
     const mine = missing.filter((s) => s.market === market);
     if (mine.length === 0) continue;
-    const perSlot = spread(await candidates(now, { market }), mine.length, OPTIONS_PER_POST);
+    const list = await candidates(now, { market });
+    const free = spread(list, mine.length, OPTIONS_PER_POST);
+    // Platser utan fritt område får det som vilar, längst sedan visat först –
+    // men aldrig ett område som redan står på en av dagens andra platser.
+    const used = new Set(free.flat());
+    const holdSlots = mine.filter((_, i) => free[i].length === 0);
+    const held = spread(
+      list.filter((c) => !used.has(c)),
+      holdSlots.length,
+      OPTIONS_PER_POST,
+      [...used].map((c) => areaKey(c.listing)),
+      { restingFirst: true },
+    );
     for (const [i, slot] of mine.entries()) {
-      const options = perSlot[i];
+      const hold = free[i].length === 0;
+      const options = hold ? held[holdSlots.indexOf(slot)] : free[i];
       if (options.length === 0) {
         empty.push(slot);
         continue;
       }
       try {
-        planned.push({ post: await createPost(options, { market, slotAt: slot.at, manual: false }), options });
+        planned.push({ post: await createPost(options, { market, slotAt: slot.at, manual: hold }), options, held: hold });
       } catch (err) {
         if (!isDuplicate(err)) throw err;
       }
     }
   }
 
-  // Mailet går bara ut när något faktiskt skapats. Annars hade en kö utan
-  // lägenheter gett ett mail varje halvtimme.
-  if (planned.length === 0) return { status: "planned" as const, created: 0, empty: empty.length };
+  // Mailet går ut när något skapats. Blev allt tomt går det ut en gång om dagen,
+  // så att ägaren vet varför – annars hade en kö utan lägenheter gett ett mail
+  // varje halvtimme, eller inget alls.
+  if (planned.length === 0 && (empty.length === 0 || !(await claimPlanMail(now)))) {
+    return { status: "planned" as const, created: 0, empty: empty.length };
+  }
+  if (planned.length > 0) await claimPlanMail(now);
   const mail = await sendPlanMail(planned, empty, now);
   return {
     status: "planned" as const,
     created: planned.length,
+    held: planned.filter((p) => p.held).length,
     empty: empty.length,
     posts: planned.map(({ post }) => ({ id: post.id, market: post.market, slotAt: post.slotAt })),
     mailed: mail.ok,
@@ -154,7 +180,18 @@ export async function planToday(now = new Date()) {
   };
 }
 
-function optionHtml(c: Candidate, n: number) {
+/** Bokför dagens morgonmail. Falskt om det redan gått ut i dag. */
+async function claimPlanMail(now: Date): Promise<boolean> {
+  try {
+    await prisma.instagramPlanMail.create({ data: { day: stockholmClock(now).day } });
+    return true;
+  } catch (err) {
+    if (isDuplicate(err)) return false;
+    throw err;
+  }
+}
+
+function optionHtml(c: Candidate, n: number, held: boolean) {
   const l = c.listing;
   const facts = [
     l.stadsdel || l.kommun,
@@ -167,7 +204,7 @@ function optionHtml(c: Candidate, n: number) {
   return `<tr>
   <td style="padding:8px 0;vertical-align:top;width:96px"><img src="${escapeHtml(l.images[0])}" alt="" width="88" height="88" style="width:88px;height:88px;object-fit:cover;border-radius:8px;display:block" /></td>
   <td style="padding:8px 0 8px 12px;vertical-align:top;font-size:14px;line-height:1.45">
-    <strong>${n}. ${escapeHtml(headlineOf(l))}</strong>${n === 1 ? ` <span style="font-size:12px;color:#157e6c;font-weight:600">publiceras om du inte väljer</span>` : ""}<br />
+    <strong>${n}. ${escapeHtml(headlineOf(l))}</strong>${n === 1 && !held ? ` <span style="font-size:12px;color:#157e6c;font-weight:600">publiceras om du inte väljer</span>` : ""}<br />
     <span style="color:#64748b">${escapeHtml(facts.join(" · "))} · ${l.images.length} bilder</span>
   </td>
 </tr>`;
@@ -175,12 +212,16 @@ function optionHtml(c: Candidate, n: number) {
 
 async function sendPlanMail(planned: Planned[], empty: Slot[], now: Date) {
   const sections = planned
-    .map(({ post, options }) => {
+    .map(({ post, options, held }) => {
       const when = post.slotAt && post.slotAt.getTime() > now.getTime() ? slotWhen(post.slotAt, now) : "strax";
+      const heading = held ? `Väntar på ditt beslut – ${when}` : `Publiceras ${when}`;
+      const note = held
+        ? `<p style="margin:0 0 8px;font-size:13px;color:#b45309;line-height:1.45">Publiceras inte av sig självt. Alla lägenheter som klarar reglerna ligger i områden som visats senaste veckan, så du får avgöra. Gör du ingenting hoppas platsen över.</p>`
+        : "";
       return `<div style="background:#fff;border-radius:16px;padding:24px;margin:0 0 16px;box-shadow:0 1px 3px rgba(15,23,42,.08)">
   <p style="margin:0 0 4px;font-size:13px;color:#64748b">${escapeHtml(MARKET_LABEL[post.market as Market] ?? post.market ?? "")}</p>
-  <h2 style="margin:0 0 8px;font-size:18px">Publiceras ${escapeHtml(when)}</h2>
-  <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">${options.map((c, i) => optionHtml(c, i + 1)).join("")}</table>
+  <h2 style="margin:0 0 8px;font-size:18px">${escapeHtml(heading)}</h2>
+  ${note}<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">${options.map((c, i) => optionHtml(c, i + 1, held)).join("")}</table>
   <p style="margin:16px 0 0"><a href="${escapeHtml(reviewUrl(post))}" style="display:inline-block;background:#157e6c;color:#fff;font-weight:600;padding:12px 20px;border-radius:10px;text-decoration:none">Välj lägenhet och granska</a></p>
 </div>`;
     })
@@ -194,21 +235,31 @@ async function sendPlanMail(planned: Planned[], empty: Slot[], now: Date) {
 <html lang="sv"><body style="margin:0;background:#f4f8fa;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
   <div style="max-width:600px;margin:0 auto;padding:32px 16px">
     <h1 style="margin:0 0 6px;font-size:20px">Dagens förslag till Instagram</h1>
-    <p style="margin:0 0 20px;font-size:14px;color:#64748b;line-height:1.5">Gör du ingenting publiceras alternativ 1 på sin tid. På sidan kan du välja ett annat alternativ, slumpa fram nya, ändra texten, publicera direkt eller stoppa inlägget.</p>
+    <p style="margin:0 0 20px;font-size:14px;color:#64748b;line-height:1.5">${
+      planned.length
+        ? "Gör du ingenting publiceras alternativ 1 på sin tid, utom där det står att inlägget väntar på ditt beslut. På sidan kan du välja ett annat alternativ, slumpa fram nya, ändra texten, publicera direkt eller stoppa inlägget."
+        : "I dag publiceras ingenting."
+    }</p>
     ${emptyNote}${sections}
   </div>
 </body></html>`;
-  const text = planned
-    .map(({ post, options }) =>
+  const emptyText = empty.length
+    ? `Inga lägenheter som klarar reglerna i dag: ${empty.map((s) => `${MARKET_LABEL[s.market]} ${slotWhen(s.at, now)}`).join(", ")}.`
+    : "";
+  const text = [emptyText, ...planned
+    .map(({ post, options, held }) =>
       [
-        `${MARKET_LABEL[post.market as Market] ?? post.market} – ${post.slotAt ? slotWhen(post.slotAt, now) : ""}`,
+        `${MARKET_LABEL[post.market as Market] ?? post.market} – ${post.slotAt ? slotWhen(post.slotAt, now) : ""}${held ? " (väntar på ditt beslut, publiceras inte av sig självt)" : ""}`,
         ...options.map((c, i) => `${i + 1}. ${headlineOf(c.listing)}`),
         reviewUrl(post),
       ].join("\n"),
-    )
+    )]
+    .filter(Boolean)
     .join("\n\n");
   const subject =
-    planned.length === 1
+    planned.length === 0
+      ? "Instagram: inga inlägg i dag"
+      : planned.length === 1
       ? `Instagram: ${MARKET_LABEL[planned[0].post.market as Market] ?? ""} ${planned[0].post.slotAt ? slotWhen(planned[0].post.slotAt, now) : ""}`
       : `Instagram: ${planned.length} inlägg i dag`;
   return sendOwnerMail(subject.trim(), html, text);
@@ -243,7 +294,8 @@ export async function publishDue(now = new Date()) {
   });
 
   const due = await prisma.instagramPost.findFirst({
-    where: { status: "pending", slotAt: { lte: now, gte: new Date(t - LATE_PUBLISH_MS) } },
+    // Hållna platser (`manual`) väntar på ägaren och går aldrig ut av sig själva.
+    where: { status: "pending", manual: false, slotAt: { lte: now, gte: new Date(t - LATE_PUBLISH_MS) } },
     orderBy: { slotAt: "asc" },
   });
   if (!due) return { status: "nothing" as const };

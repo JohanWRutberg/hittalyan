@@ -671,12 +671,17 @@ Koden ligger i `src/lib/instagram/`.
   av sig själv. Adminportalen visar den därför som "Publiceras 18:00" med länken
   "Ändra", inte "Väntar på beslut". Det gör bara förslag som tagits fram för hand.
   Klockslagen visas i svensk tid (`formatStamp()`, `formatClock()`); servern kör i UTC.
-- **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden – hela
-  kranskommuner och Skåne, men i Stockholm, Göteborg, Uppsala, Malmö och Helsingborg
-  bara namngivna stadsdelar – och har dessutom en spärrlista per kommun med Polisens
-  utsatta områden (Tensta, Rinkeby och deras grannar står där). Spärrlistan ligger per
-  kommun: Österåker har en Gottsunda. Är du osäker på ett område, lägg det i
-  spärrlistan.
+- **Aldrig utsatta områden.** `areas.ts` släpper bara igenom godkända områden och har
+  en spärrlista per kommun. **Stockholms län är med i sin helhet**, Stockholms stad
+  inräknad, och bara Polisens utsatta och särskilt utsatta områden (lägesbilden
+  2025-12-01) spärras – ägarens beslut 22 dec 2026: aldrig hela kommuner. Förut stod
+  bara namngivna stadsdelar i Stockholm med och tolv kommuner inte alls, och då
+  klarade fem områden i hela länet reglerna. Polisens områden spärras både på namn
+  (stadsdel och adress) och på **koordinater** (`NEVER_NEAR`, mittpunkt och radie):
+  förmedlingens stadsdelar är ibland större än Polisens områden – Visättravägen 32 står
+  som "Flemingsberg". Göteborg, Uppsala, Malmö och Helsingborg har kvar sina
+  namngivna stadsdelar. Spärrlistan ligger per kommun: Österåker har en Gottsunda.
+  Kommer en ny lägesbild från Polisen, uppdatera listorna och mittpunkterna.
 - **Innerstaden först** (`tierOf()` i `areas.ts`). Varje kommun har nivåer från 0
   (Vasastaden, Östermalm, Södermalm, Kungsholmen, Gamla stan …) och utåt (Essingeöarna,
   Hammarbyhöjden, Johanneshov; sedan Bromma och söderort; sedan kranskommunerna). Samma
@@ -684,7 +689,7 @@ Koden ligger i `src/lib/instagram/`.
   innerstadslägenhet med fyra bilder visas före en förortslägenhet med nio. Inom en
   nivå avgör bilder, balkong och storlek (`scoreOf()`), och "Föreslå nya" slumpar inom
   nivån i stället.
-- **Urvalet** (`select.ts`): inga specialköer, minst fyra bilder, äldre än
+- **Urvalet** (`select.ts`): inga specialköer, alla storlekar, minst fyra bilder, äldre än
   `PUBLIC_DELAY_HOURS` (annars hade inlägget gått runt fördröjningen för utloggade)
   och minst två dagar kvar att söka. **En annons publiceras aldrig två gånger**: den
   föreslås inte igen, och `publishPost()` vägrar om den redan är publicerad. Samma hus

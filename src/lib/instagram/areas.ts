@@ -2,19 +2,29 @@
  * Var lägenheterna i Instagraminläggen får ligga.
  *
  * Inläggen ska visa fina lägenheter i bra områden, och **aldrig** ett utsatt
- * område. Därför finns två spärrar som båda måste släppa igenom en annons:
+ * område. Därför finns tre spärrar som alla måste släppa igenom en annons:
  *
  * 1. **Bara godkända områden.** En kommun står antingen med i sin helhet
- *    (kranskommunerna och Skåne) eller bara med namngivna stadsdelar
- *    (Stockholm, Göteborg, Uppsala, Malmö, Helsingborg). I en stadsdelskommun
- *    följer en annons utan stadsdel inte med: vi vet inte var den ligger.
- *    Kommuner som inte står här följer inte med alls.
+ *    (hela Stockholms län och Skåne) eller bara med namngivna stadsdelar
+ *    (Göteborg, Uppsala, Malmö, Helsingborg). I en stadsdelskommun följer en
+ *    annons utan stadsdel inte med: vi vet inte var den ligger. Kommuner som
+ *    inte står här följer inte med alls.
  * 2. **En spärrlista per kommun** med Polisens utsatta områden och deras
  *    grannskap. Den gäller även i kommuner som står med i sin helhet, och den
  *    fångar stadsdelsnamn som råkar börja likadant som ett godkänt.
  *
  * Spärrlistan ligger per kommun och inte globalt: Österåker har en Gottsunda som
- * inte har med Uppsalas att göra. Hellre en fin lägenhet för lite än ett inlägg
+ * inte har med Uppsalas att göra.
+ *
+ * **Stockholms län** följer Polisens lista ("Utsatta områden i polisregion
+ * Stockholm", 2025-12-01) och spärrar bara de områdena, aldrig hela kommuner –
+ * ägarens beslut 22 dec 2026. Förut stod bara namngivna stadsdelar i Stockholms
+ * stad med, och Södertälje, Botkyrka, Huddinge, Järfälla, Sigtuna, Haninge med
+ * flera inte alls; då klarade bara fem områden i hela länet reglerna. Polisens
+ * områden är ibland mindre än förmedlingens stadsdelar (Sångvägen i Jakobsberg,
+ * Granängsringen i Bollmora, Visättra i "Flemingsberg"). Därför finns en tredje
+ * spärr på koordinaterna (`NEVER_NEAR`). Kommer en ny lägesbild, uppdatera
+ * listorna här. Hellre en fin lägenhet för lite än ett inlägg
  * för mycket – är du osäker på ett område, lägg det i spärrlistan.
  */
 
@@ -38,29 +48,9 @@ interface KommunRule {
 
 const whole = (region: Region, never: string[] = []): KommunRule => ({ region, never });
 
-const STOCKHOLM_FINE = [
-  // Innerstaden
-  "Östermalm", "Vasastaden", "Vasastan", "Norrmalm", "Kungsholmen", "Södermalm", "Gamla Stan",
-  "Riddarholmen", "Skeppsholmen", "Djurgården", "Norra Djurgården", "Norra Djurgårdsstaden",
-  "Ladugårdsgärdet", "Gärdet", "Hjorthagen", "Stadshagen", "Fredhäll", "Kristineberg", "Marieberg",
-  "Lilla Essingen", "Stora Essingen", "Reimersholme", "Långholmen", "Södra Hammarbyhamnen",
-  "Hammarby Sjöstad",
-  // Bromma
-  "Bromma", "Bromma Kyrka", "Abrahamsberg", "Alvik", "Äppelviken", "Ålsten", "Höglandet", "Nockeby",
-  "Nockebyhov", "Olovslund", "Smedslätten", "Stora Mossen", "Traneberg", "Ulvsunda", "Riksby",
-  "Mariehäll", "Åkeshov", "Åkeslund", "Beckomberga", "Eneby", "Norra Ängby", "Södra Ängby",
-  // Söderort närmast stan
-  "Liljeholmen", "Gröndal", "Aspudden", "Midsommarkransen", "Hägersten", "Hägerstensåsen",
-  "Västertorp", "Mälarhöjden", "Långsjö", "Herrängen", "Långbro", "Älvsjö", "Årsta", "Johanneshov",
-  "Enskede Gård", "Gamla Enskede", "Enskededalen", "Enskedefältet", "Stureby", "Hammarbyhöjden",
-  "Björkhagen", "Kärrtorp", "Sköndal", "Svedmyra", "Tallkrogen", "Gubbängen",
-  "Hässelby Villastad",
-];
-
+/** Polisens utsatta och särskilt utsatta områden i Stockholms stad (2025). */
 const STOCKHOLM_NEVER = [
-  "Rinkeby", "Tensta", "Hjulsta", "Husby", "Akalla", "Kista", "Spånga", "Rågsved", "Hagsätra",
-  "Högdalen", "Bandhagen", "Bredäng", "Skärholmen", "Vårberg", "Sätra", "Östberga", "Bagarmossen",
-  "Farsta", "Fagersjö", "Hässelby Gård", "Hässelby Strand", "Vällingby", "Råcksta", "Grimsta",
+  "Rinkeby", "Tensta", "Hjulsta", "Husby", "Hagsätra", "Rågsved", "Bredäng", "Vårberg", "Hässelby Gård",
 ];
 
 const GOTEBORG_FINE = [
@@ -112,21 +102,33 @@ const HELSINGBORG_NEVER = [
 ];
 
 const RULES: Record<string, KommunRule> = {
-  // Stockholm med kranskommuner
-  Stockholm: { region: "stockholm", only: STOCKHOLM_FINE, never: STOCKHOLM_NEVER },
+  // Stockholms län. Spärrlistorna är Polisens områden, se överst.
+  Stockholm: whole("stockholm", STOCKHOLM_NEVER),
+  Botkyrka: whole("stockholm", ["Alby", "Fittja", "Hallunda", "Norsborg", "Storvreten"]),
   Danderyd: whole("stockholm"),
-  Lidingö: whole("stockholm"),
-  Täby: whole("stockholm"),
-  Vaxholm: whole("stockholm"),
-  Nacka: whole("stockholm", ["Fisksätra"]),
-  Solna: whole("stockholm", ["Hagalund"]),
-  Sundbyberg: whole("stockholm", ["Hallonbergen", "Rissne", "Ör"]),
-  Sollentuna: whole("stockholm"),
-  Vallentuna: whole("stockholm"),
-  Österåker: whole("stockholm"),
   Ekerö: whole("stockholm"),
+  Haninge: whole("stockholm", ["Brandbergen", "Jordbro"]),
+  Huddinge: whole("stockholm", ["Grantorp", "Visättra", "Skogås", "Vårby"]),
+  Järfälla: whole("stockholm", ["Sångvägen", "Nibblevägen"]),
+  Lidingö: whole("stockholm"),
+  Nacka: whole("stockholm", ["Fisksätra"]),
+  Norrtälje: whole("stockholm"),
+  Nykvarn: whole("stockholm"),
+  Nynäshamn: whole("stockholm"),
+  Salem: whole("stockholm"),
+  Sigtuna: whole("stockholm", ["Valsta"]),
+  Sollentuna: whole("stockholm", ["Tureberg"]),
+  Solna: whole("stockholm", ["Hagalund"]),
+  Sundbyberg: whole("stockholm", ["Hallonbergen", "Rissne"]),
+  Södertälje: whole("stockholm", ["Fornhöjden", "Geneta", "Hovsjö", "Lina", "Linahage", "Ronna", "Saltskog"]),
   Tyresö: whole("stockholm", ["Granängsringen"]),
+  Täby: whole("stockholm"),
+  "Upplands-Bro": whole("stockholm", ["Finnsta"]),
+  "Upplands Väsby": whole("stockholm"),
+  Vallentuna: whole("stockholm"),
+  Vaxholm: whole("stockholm"),
   Värmdö: whole("stockholm"),
+  Österåker: whole("stockholm"),
 
   // Göteborg med kranskommuner
   Göteborg: { region: "goteborg", only: GOTEBORG_FINE, never: GOTEBORG_NEVER },
@@ -187,6 +189,73 @@ const RULES: Record<string, KommunRule> = {
   "Östra Göinge": whole("skane"),
 };
 
+/**
+ * 3. **Spärr på koordinaterna** för Polisens områden i Stockholms län: en
+ *    annons inom `radius` meter från områdets mitt visas aldrig, vad
+ *    förmedlingen än kallar stadsdelen. Visättravägen 32 står som
+ *    "Flemingsberg" men ligger mitt i Visättra. Mittpunkterna kommer från
+ *    OpenStreetMap och Polisens kartor (2025-12-01); radien täcker området med
+ *    lite marginal hellre än för lite. Annonser utan koordinater prövas bara
+ *    på namnet.
+ */
+const NEVER_NEAR: { name: string; lat: number; lng: number; radius: number }[] = [
+  // Botkyrka
+  { name: "Alby", lat: 59.2393, lng: 17.8448, radius: 800 },
+  { name: "Fittja", lat: 59.2474, lng: 17.8607, radius: 700 },
+  { name: "Hallunda/Norsborg", lat: 59.2436, lng: 17.8189, radius: 1000 },
+  { name: "Storvreten", lat: 59.1941, lng: 17.8433, radius: 600 },
+  // Stockholm
+  { name: "Hagsätra", lat: 59.2625, lng: 18.0128, radius: 600 },
+  { name: "Rågsved", lat: 59.2567, lng: 18.0284, radius: 600 },
+  { name: "Hjulsta", lat: 59.3966, lng: 17.8882, radius: 500 },
+  { name: "Husby", lat: 59.4082, lng: 17.9287, radius: 800 },
+  { name: "Rinkeby", lat: 59.3883, lng: 17.9284, radius: 800 },
+  { name: "Tensta", lat: 59.3948, lng: 17.8997, radius: 800 },
+  { name: "Bredäng", lat: 59.2948, lng: 17.9334, radius: 700 },
+  { name: "Vårberg", lat: 59.276, lng: 17.8907, radius: 700 },
+  { name: "Hässelby gård", lat: 59.367, lng: 17.8439, radius: 600 },
+  // Haninge
+  { name: "Brandbergen", lat: 59.17, lng: 18.1688, radius: 700 },
+  { name: "Jordbro", lat: 59.1424, lng: 18.1318, radius: 900 },
+  // Huddinge
+  { name: "Grantorp", lat: 59.2215, lng: 17.9406, radius: 550 },
+  { name: "Visättra", lat: 59.2145, lng: 17.955, radius: 600 },
+  { name: "Skogås", lat: 59.2194, lng: 18.1534, radius: 700 },
+  { name: "Vårby", lat: 59.2651, lng: 17.8837, radius: 700 },
+  // Järfälla och Upplands-Bro
+  { name: "Sångvägen", lat: 59.4272, lng: 17.834, radius: 400 },
+  { name: "Finnsta", lat: 59.5142, lng: 17.6487, radius: 500 },
+  // Nacka och Tyresö
+  { name: "Fisksätra", lat: 59.2922, lng: 18.2538, radius: 600 },
+  { name: "Granängsringen", lat: 59.2366, lng: 18.2296, radius: 300 },
+  // Sigtuna, Sollentuna, Solna, Sundbyberg
+  { name: "Valsta", lat: 59.617, lng: 17.835, radius: 700 },
+  { name: "Tureberg", lat: 59.4273, lng: 17.9463, radius: 500 },
+  { name: "Hagalund", lat: 59.3619, lng: 18.0104, radius: 500 },
+  { name: "Hallonbergen", lat: 59.3745, lng: 17.9691, radius: 500 },
+  { name: "Rissne", lat: 59.3756, lng: 17.9407, radius: 500 },
+  // Södertälje
+  { name: "Fornhöjden", lat: 59.1929, lng: 17.6646, radius: 500 },
+  { name: "Geneta", lat: 59.1914, lng: 17.5832, radius: 600 },
+  { name: "Hovsjö", lat: 59.1784, lng: 17.5969, radius: 700 },
+  { name: "Lina", lat: 59.2108, lng: 17.5918, radius: 650 },
+  { name: "Ronna", lat: 59.2022, lng: 17.5898, radius: 600 },
+  { name: "Saltskog", lat: 59.1794, lng: 17.6308, radius: 500 },
+];
+
+/** Avstånd i meter, tillräckligt noga på några kilometer. */
+function metersBetween(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const x = (lng2 - lng1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180) * 111_320;
+  const y = (lat2 - lat1) * 110_540;
+  return Math.hypot(x, y);
+}
+
+/** Polisens område som annonsen ligger i eller nära, om något. */
+export function nearVulnerableArea(lat: number | null | undefined, lng: number | null | undefined): string | null {
+  if (lat == null || lng == null) return null;
+  return NEVER_NEAR.find((a) => metersBetween(a.lat, a.lng, lat, lng) <= a.radius)?.name ?? null;
+}
+
 const norm = (s: string) => s.toLocaleLowerCase("sv").replace(/[-–]/g, " ").replace(/\s+/g, " ").trim();
 
 /** Kommunerna i namnform utan "kommun" på slutet, oavsett hur källan skriver dem. */
@@ -208,11 +277,18 @@ const mentionsName = (district: string, name: string) => ` ${district} `.include
 /**
  * Regionen annonsen hör till, eller null om den inte får visas. Både stadsdel och
  * adress prövas mot spärrlistan, eftersom källorna ibland skriver området i
- * adressfältet.
+ * adressfältet, och koordinaterna mot `NEVER_NEAR`.
  */
-export function areaOf(l: { kommun: string; stadsdel: string; gatuadress?: string }): Region | null {
+export function areaOf(l: {
+  kommun: string;
+  stadsdel: string;
+  gatuadress?: string;
+  lat?: number | null;
+  lng?: number | null;
+}): Region | null {
   const rule = ruleFor(l.kommun);
   if (!rule) return null;
+  if (nearVulnerableArea(l.lat, l.lng)) return null;
   const district = norm(l.stadsdel ?? "");
   const address = norm(l.gatuadress ?? "");
   if (rule.never?.some((n) => mentionsName(district, n) || mentionsName(address, n))) return null;
@@ -286,6 +362,15 @@ const TIERS: Record<string, TierRule> = {
   Österåker: { base: 4 },
   Värmdö: { base: 4 },
   Vaxholm: { base: 4 },
+  Huddinge: { base: 3 },
+  Järfälla: { base: 3 },
+  Botkyrka: { base: 4 },
+  Haninge: { base: 4 },
+  Sigtuna: { base: 4 },
+  Södertälje: { base: 4 },
+  "Upplands Väsby": { base: 4 },
+  "Upplands-Bro": { base: 4 },
+  Salem: { base: 4 },
 
   Göteborg: {
     base: 3,

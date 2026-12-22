@@ -133,7 +133,6 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
         korttid: false,
         hyra: { not: null },
         antalRum: { gte: 1 },
-        yta: { gte: 25 },
         firstSeenAt: { lte: new Date(t - PUBLIC_DELAY_HOURS * 3_600_000), gte: new Date(t - MAX_AGE_DAYS * DAY_MS) },
         OR: [{ annonseradTill: null }, { annonseradTill: { gte: new Date(t + MIN_DAYS_LEFT * DAY_MS) } }],
       },

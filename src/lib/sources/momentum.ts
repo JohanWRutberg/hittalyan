@@ -80,15 +80,20 @@ const has = (list: Named[] | null | undefined, ...needles: string[]) => {
 };
 
 /**
- * Bilderna ligger på plattformens CDN. `?width=` är den enda storleksparameter
+ * Bilderna ligger på plattformens CDN, vars adress står i `imageCdn`. Den är
+ * sedan december 2026 tom för alla objekt hos både Syd och Uppsala, fast
+ * bild-id:na finns kvar. Då faller vi tillbaka på förmedlingens egen adress,
+ * som lämnar ut samma bilder. Utan reserven gav varje körning tomma bildlistor,
+ * som skrev över de sparade: korten blev bildlösa och inga lägenheter klarade
+ * Instagramurvalets fyra bilder. `?width=` är den enda storleksparameter
  * den lyssnar på. Korten är som bredast ~400 px, och 480 räcker även på skärmar
  * med hög upplösning: originalet är ~265 kB, 480 ger ~83 kB och 640 ~132 kB.
  */
 const IMAGE_WIDTH = 480;
 
-function imageUrls(raw: RawObject): string[] {
-  const cdn = raw.imageCdn?.replace(/\/+$/, "");
-  if (!cdn || !raw.images?.length) return [];
+function imageUrls(raw: RawObject, siteUrl: string): string[] {
+  const cdn = (raw.imageCdn || siteUrl).replace(/\/+$/, "");
+  if (!raw.images?.length) return [];
   return [...raw.images]
     .sort((a, b) => (a.sortingOrder ?? 0) - (b.sortingOrder ?? 0))
     .filter((i) => i.imageId != null)
@@ -138,7 +143,7 @@ function normalize(market: Market, raw: RawObject): SourceListing {
     kotidQ3: null,
     kotidSnitt: null,
     sokande: raw.applicationCount ?? null,
-    images: imageUrls(raw),
+    images: imageUrls(raw, info.siteUrl),
   };
 }
 

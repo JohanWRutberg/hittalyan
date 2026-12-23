@@ -474,6 +474,10 @@ vår domän).
 
 - Momentum (Syd, Uppsala) ger dem gratis i GraphQL-svaret. `?width=480` är den enda
   storleksparameter CDN:et lyssnar på och tar bilden från ~265 kB till ~83 kB.
+  **`imageCdn` blev tomt i december 2026** fast bild-id:na fanns kvar. Varje körning
+  skrev då över de sparade bilderna med tomma listor, och ingen Syd-lägenhet klarade
+  Instagramurvalet. Bilderna hämtas nu från förmedlingens egen adress när `imageCdn`
+  saknas (`<siteUrl>/mypages/image/<id>`).
 - Boplats Väst har omslagsbilden på objektsidan och resten på `/objekt/1hand/<id>/photos`.
 - HomeQ ger dem i sökresultatet, sorterade på `position`, alltså utan extraanrop.
 - **Stockholm har inga bilder i JSON-flödet.** De ligger i `<div class="image-slider">`

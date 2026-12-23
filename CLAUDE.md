@@ -695,7 +695,9 @@ Koden ligger i `src/lib/instagram/`.
   innerstadslägenhet med fyra bilder visas före en förortslägenhet med nio. Inom en
   nivå avgör bilder, balkong och storlek (`scoreOf()`), och "Föreslå nya" slumpar inom
   nivån i stället.
-- **Urvalet** (`select.ts`): inga specialköer, alla storlekar, minst fyra bilder, äldre än
+- **Urvalet** (`select.ts`): inga specialköer, alla storlekar, minst fyra bilder – två i
+  innerstaden och närmaste ringen (nivå 0–1, ägarens beslut 23 dec 2026: med fyra
+  bilder som krav klarade ingen innerstadslägenhet urvalet) – äldre än
   `PUBLIC_DELAY_HOURS` (annars hade inlägget gått runt fördröjningen för utloggade)
   och minst två dagar kvar att söka. **En annons publiceras aldrig två gånger**: den
   föreslås inte igen, och `publishPost()` vägrar om den redan är publicerad. Samma hus
@@ -714,7 +716,8 @@ Koden ligger i `src/lib/instagram/`.
   men publiceras bara om ägaren klickar, och mailet säger det. Stockholm har ofta
   bara fem–sex godkända områden med fyra bilder, och 22 dec hade alla visats
   senaste veckan – då blev båda platserna tomma.
-- **Köns banderoll** i övre vänstra hörnet av första bilden, med förmedlingens hela
+- **Köns banderoll** i övre vänstra hörnet av första bilden, 124 px hög (förstorad
+  23 dec 2026, kön syntes dåligt i flödet), med förmedlingens hela
   namn: "Stockholms / Bostadsförmedling" och "Uppsala / Bostadsförmedling" på två
   rader, "Boplats Väst", "Boplats Syd" och "HomeQ" på en. `BANNER_VERSION` står i
   första bildens adress, så att en omritad banderoll inte döljs av CDN:ets cache. Text går inte att rita på Vercel – funktionerna har inga
@@ -734,7 +737,10 @@ Koden ligger i `src/lib/instagram/`.
   peka på `https://www.hittalyan.se/instagram`, som listar de publicerade inläggen och
   leder vidare till varje annons.
 - **Bilderna** görs kvadratiska av `/api/instagram/bild/<inlägg>/<n>.jpg?l=<annons>`
-  (sharp): hela fotot på en suddig kopia av sig själv. Instagram hämtar dem själv vid
+  (sharp): hela fotot på en suddig kopia av sig själv. **Första fotot visas två
+  gånger**, med banderoll och sedan rent (`&b=` i adressen styr banderollen), så att
+  det syns helt. Därför tar ett inlägg högst åtta foton (`MAX_PHOTOS`): åtta, den rena
+  kopian och slutbilden är Instagrams tak på tio. Instagram hämtar dem själv vid
   publiceringen, så det går inte att publicera från localhost. Routen tar bara bilder
   som står på ett inlägg, aldrig en adress utifrån. `?l=` måste vara den valda
   lägenheten: bilderna cachas ett dygn, och utan den hade ett byte av alternativ

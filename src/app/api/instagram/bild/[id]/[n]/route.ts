@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
  * `?l=<annons>` ska vara inläggets valda lägenhet. Bilderna cachas ett dygn, och
  * en adress som gällde före ett byte av lägenhet ska inte ge den nya
  * lägenhetens bilder – eller den gamlas ur cachen. Den första bilden får köns
- * banderoll i övre vänstra hörnet.
+ * banderoll i övre vänstra hörnet när adressen har `&b=`; utan den är den ren.
  */
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/instagram/bild/[id]/[n]">) {
   const { id, n } = await ctx.params;
@@ -31,7 +31,10 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/instagram/bi
   const source = current ? post.images[index] : undefined;
   if (!source || !/^\d+(\.jpg)?$/.test(n)) return new Response("Finns inte", { status: 404 });
   const market = post?.market as Market | null;
-  const banner = index === 0 && market && MARKETS.includes(market) ? Buffer.from(BANNER_PNG[market], "base64") : undefined;
+  // Banderollen bara när adressen ber om den (`&b=<version>`): första fotot
+  // visas en gång till utan, som inläggets andra bild.
+  const withBanner = index === 0 && req.nextUrl.searchParams.has("b");
+  const banner = withBanner && market && MARKETS.includes(market) ? Buffer.from(BANNER_PNG[market], "base64") : undefined;
   try {
     const jpeg = await renderPhoto(await fetchImage(source), banner);
     return new Response(new Uint8Array(jpeg), {

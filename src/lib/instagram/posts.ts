@@ -36,7 +36,8 @@ export const reviewUrl = (p: Pick<InstagramPost, "id" | "token">) => `${appUrl}$
 
 /**
  * Bilderna i den ordning Instagram ska visa dem: annonsens foton, gjorda
- * kvadratiska av vår egen route, och sist slutbilden.
+ * kvadratiska av vår egen route, och sist slutbilden. Första fotot visas två
+ * gånger – först med köns banderoll, sedan rent, så att det syns helt.
  *
  * Annonsen står i adressen (`?l=`). Bilderna cachas ett dygn, både i
  * webbläsaren och i Vercels CDN, och utan den hade ett byte av lägenhet visat
@@ -46,10 +47,9 @@ export function slidePaths(p: Pick<InstagramPost, "id" | "images" | "listingId">
   const l = encodeURIComponent(p.listingId);
   // Första bilden bär köns banderoll. Dess version står i adressen, så att en
   // omritad banderoll inte döljs av CDN:ets dygnsgamla kopia.
-  return [
-    ...p.images.map((_, i) => `/api/instagram/bild/${p.id}/${i}.jpg?l=${l}${i === 0 ? `&b=${BANNER_VERSION}` : ""}`),
-    "/instagram/slutbild.jpg",
-  ];
+  // Äldre inlägg kan ha sparat nio foton; med den extra bilden hade de blivit elva.
+  const photos = p.images.slice(0, MAX_PHOTOS).map((_, i) => `/api/instagram/bild/${p.id}/${i}.jpg?l=${l}`);
+  return [`${photos[0]}&b=${BANNER_VERSION}`, ...photos, "/instagram/slutbild.jpg"];
 }
 export const slideUrls = (p: Pick<InstagramPost, "id" | "images" | "listingId">) => slidePaths(p).map((s) => `${appUrl}${s}`);
 
@@ -579,11 +579,12 @@ export async function publishPost(post: InstagramPost, caption: string) {
   try {
     // Första fotot bär köns banderoll och slutbilden står sist – de måste med.
     // Övriga foton får falla bort om förmedlingens adress är trasig, så länge
-    // inlägget har minst tre foton kvar.
+    // inlägget har minst tre foton kvar (färre om annonsen har färre). Det rena
+    // första fotot räknas inte: det är samma bild som banderollens.
     const urls = slideUrls(post);
     const { mediaId, permalink, skipped } = await publishCarousel(urls, caption, {
       optional: (i) => i > 0 && i < urls.length - 1,
-      minImages: Math.min(3, post.images.length) + 1,
+      minImages: Math.min(3, post.images.length) + 2,
     });
     if (skipped.length) console.warn(`[instagram] ${post.id} publicerat utan: ${skipped.join(" · ")}`);
     return prisma.instagramPost.update({

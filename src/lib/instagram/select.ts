@@ -5,10 +5,21 @@ import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Market } from "@/lib/markets";
 import { ALLOWED_KOMMUNER, areaOf, tierOf, type Region } from "./areas";
 
-/** Instagram tar högst tio bilder i en karusell. En av dem är vår slutbild. */
-export const MAX_PHOTOS = 9;
+/**
+ * Instagram tar högst tio bilder i en karusell. Två av dem är våra: första fotot
+ * en gång till utan banderoll, och slutbilden.
+ */
+export const MAX_PHOTOS = 8;
 /** Färre bilder än så ger ett tunt inlägg. */
 const MIN_PHOTOS = 4;
+/**
+ * Innerstaden och närmaste ringen (nivå 0–1 i `tierOf()`) räcker med två bilder.
+ * Ägarens beslut 23 dec 2026: där är lägenheterna det vi helst visar, och med
+ * fyra bilder som krav klarade ingen innerstadslägenhet urvalet.
+ */
+const MIN_PHOTOS_CENTRAL = 2;
+const CENTRAL_TIER = 1;
+const minPhotos = (tier: number) => (tier <= CENTRAL_TIER ? MIN_PHOTOS_CENTRAL : MIN_PHOTOS);
 /** Annonsen ska gå att söka ett tag till när inlägget syns. */
 const MIN_DAYS_LEFT = 2;
 /** Äldre annonser än så är oftast redan bortvalda av alla som letar. */
@@ -183,14 +194,16 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
   const proposedHouses = new Set(pick(proposed).map(addressKey));
   const best = new Map<string, Candidate>();
   for (const listing of rows) {
-    if (usedIds.has(listing.id) || listing.images.length < MIN_PHOTOS) continue;
+    if (usedIds.has(listing.id) || listing.images.length < MIN_PHOTOS_CENTRAL) continue;
+    const tier = tierOf(listing);
+    if (listing.images.length < minPhotos(tier)) continue;
     const key = addressKey(listing);
     if (usedAddresses.has(key)) continue;
     const region = areaOf(listing);
     if (!region) continue;
     const shownAt = restingAreas.get(areaKey(listing)) ?? 0;
     const rest = shownAt ? 2 : proposedHouses.has(key) ? 1 : 0;
-    const candidate = { listing, region, score: scoreOf(listing, t), tier: tierOf(listing), rest, shownAt };
+    const candidate = { listing, region, score: scoreOf(listing, t), tier, rest, shownAt };
     const seen = best.get(allDoors ? listing.id : key);
     if (!seen || candidate.score > seen.score) best.set(allDoors ? listing.id : key, candidate);
   }

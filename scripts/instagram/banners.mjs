@@ -22,15 +22,16 @@ const require = createRequire(import.meta.url);
 const font = join(dirname(require.resolve("next/package.json")), "dist/next-devtools/server/font/geist-latin.woff2");
 const fontFace = `@font-face { font-family: Geist; font-weight: 100 900; src: url(data:font/woff2;base64,${readFileSync(font).toString("base64")}) format("woff2"); }`;
 
-// Måtten gäller den färdiga bilden, 1080×1080. Banderollen är 92 px hög, så att
-// två rader får plats. Rutan måste vara så stor att bandets ytterkant når
+// Måtten gäller den färdiga bilden, 1080×1080. Banderollen är 124 px hög, så att
+// två rader får plats. Den var 92 px fram till 23 dec 2026, och kön syntes dåligt
+// i flödet, där bilden visas en bra bit mindre än 1080 px. Rutan måste vara så stor att bandets ytterkant når
 // bildens kanter inom den – annars klipps bandet av med ett rakt snitt mitt i
 // fotot. Den undre raden ligger längre från hörnet och har därför mer plats:
 // där står det längre ordet.
-const BOX = 340;
-const BAND = 92;
+const BOX = 460;
+const BAND = 124;
 /** Banderollens mitt ligger så här långt in från hörnet, längs båda kanterna. */
-const INSET = 122;
+const INSET = 165;
 
 /** En rad per element. */
 const LABELS = {
@@ -49,9 +50,9 @@ html, body { margin: 0; width: ${BOX}px; height: ${BOX}px; overflow: hidden; bac
   transform: translate(-50%, -50%) rotate(-45deg);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: #157e6c; color: #fff; text-align: center;
-  font: 700 27px/1.12 Geist, sans-serif; letter-spacing: 0.01em;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-  border-top: 2px solid rgba(255, 255, 255, 0.35); border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  font: 700 37px/1.12 Geist, sans-serif; letter-spacing: 0.01em;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.35);
+  border-top: 3px solid rgba(255, 255, 255, 0.35); border-bottom: 3px solid rgba(255, 255, 255, 0.35);
 }
 </style></head><body><div class="band">${label.map((l) => `<div>${l}</div>`).join("")}</div></body></html>`;
 

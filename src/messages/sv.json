@@ -1022,5 +1022,35 @@
     "published": "Visad {date}",
     "allListings": "Se alla lediga lägenheter",
     "follow": "Följ oss på Instagram"
+  },
+  "city": {
+    "footer": "Hyresrätter",
+    "names": {
+      "stockholm": "Stockholm",
+      "goteborg": "Göteborg",
+      "malmo": "Malmö",
+      "uppsala": "Uppsala"
+    },
+    "title": "Lediga hyresrätter i {city}",
+    "metaTitle": "Lediga hyresrätter i {city} – hyror och nya lägenheter",
+    "metaDescription": "{count} lediga hyresrätter i {city} just nu från {sources}. Se nya lägenheter, typisk hyra och områden, och få mail när något nytt läggs ut.",
+    "intro": "Just nu finns {formatted} {count, plural, =1 {ledig hyresrätt} other {lediga hyresrätter}} i {city} hos {sources}. Hitta Lyan samlar annonserna och säger till när det kommer en ny som passar dig.",
+    "cta": "Bevaka {city} – kom igång gratis",
+    "openQueue": "Se allt hos {agency}",
+    "toList": "Till lägenheterna",
+    "rentTitle": "Vad kostar en hyresrätt i {city}?",
+    "rooms": "{rooms, plural, =1 {1 rum} =5 {5 rum eller fler} other {# rum}}",
+    "perMonth": "{rent}/mån",
+    "basedOn": "{count} annonser",
+    "rentNote": "Medianhyran bland de annonser som ligger ute nu: hälften är billigare och hälften dyrare.",
+    "latestTitle": "Senaste lägenheterna i {city}",
+    "empty": "Just nu finns inga lediga hyresrätter i {city}.",
+    "delayNote": "Helt nya annonser syns här efter en stund. Med ett konto ser du dem direkt i listan.",
+    "areasTitle": "Områden med flest lediga lägenheter i {city}",
+    "howTitle": "Så får du en hyresrätt i {city}",
+    "howQueue": "Hos {agency} går lägenheten som regel till den som stått längst i kön bland dem som anmält intresse. Ställ dig därför i kön tidigt, även om du inte ska flytta än. Du anmäler dig direkt hos förmedlingen.",
+    "howHomeq": "På HomeQ annonserar privata hyresvärdar, var och en med sin egen kö och sina egna regler. Där kan det finnas lägenheter i {city} även för den som har kort kötid.",
+    "howWatch": "Med Hitta Lyan väljer du område, storlek och högsta hyra i {city}, och får mail eller notis när en lägenhet som passar läggs ut. Då hinner du anmäla dig innan sista dagen.",
+    "otherTitle": "Fler städer"
   }
 }

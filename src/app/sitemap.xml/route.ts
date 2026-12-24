@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { CITY_SLUGS, cityPath } from "@/lib/cities";
 import { hoursAgo } from "@/lib/format";
 import { listingPath, PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 
@@ -15,7 +16,7 @@ import { listingPath, PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 export const dynamic = "force-dynamic";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-const PAGES = ["/", "/lagenheter", "/om-oss", "/instagram", "/ansvarsfriskrivning"];
+const PAGES = ["/", "/lagenheter", ...CITY_SLUGS.map(cityPath), "/om-oss", "/instagram", "/ansvarsfriskrivning"];
 
 export async function GET() {
   const listings = await prisma.listing.findMany({

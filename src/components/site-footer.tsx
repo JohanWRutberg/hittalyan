@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MARKETS, marketInfo } from "@/lib/markets";
+import { CITY_SLUGS, cityPath } from "@/lib/cities";
 import { getSession } from "@/lib/session";
 import { CookieSettingsButton } from "@/components/cookie-consent";
 
@@ -8,12 +9,13 @@ import { CookieSettingsButton } from "@/components/cookie-consent";
 export async function SiteFooter() {
   const t = await getTranslations("footer");
   const tn = await getTranslations("nav");
+  const tc = await getTranslations("city");
   const session = await getSession();
   const year = new Date().getFullYear();
 
   return (
     <footer className="mt-16 border-t border-line bg-surface">
-      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-5">
         <div className="md:col-span-2">
           <p className="font-bold tracking-tight">Hitta Lyan</p>
           <p className="mt-2 max-w-sm text-sm text-muted">{t("tagline")}</p>
@@ -34,6 +36,18 @@ export async function SiteFooter() {
             <li>
               <Link href={session ? "/kontakt" : "/login"} className="hover:text-accent">{t("contact")}</Link>
             </li>
+          </ul>
+        </nav>
+
+        {/* Vägen dit för sökmotorerna. Ingen förhämtning: sidfoten finns på varje sida. */}
+        <nav aria-labelledby="footer-cities">
+          <h2 id="footer-cities" className="text-xs font-semibold uppercase tracking-wide text-muted">{tc("footer")}</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {CITY_SLUGS.map((c) => (
+              <li key={c}>
+                <Link href={cityPath(c)} prefetch={false} className="hover:text-accent">{tc(`names.${c}`)}</Link>
+              </li>
+            ))}
           </ul>
         </nav>
 

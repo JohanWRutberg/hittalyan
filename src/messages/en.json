@@ -1022,5 +1022,35 @@
     "published": "Shown {date}",
     "allListings": "See all available apartments",
     "follow": "Follow us on Instagram"
+  },
+  "city": {
+    "footer": "Rental apartments",
+    "names": {
+      "stockholm": "Stockholm",
+      "goteborg": "Gothenburg",
+      "malmo": "Malmö",
+      "uppsala": "Uppsala"
+    },
+    "title": "Available rental apartments in {city}",
+    "metaTitle": "Rental apartments in {city} – rents and new listings",
+    "metaDescription": "{count} rental apartments available in {city} right now from {sources}. See new listings, typical rents and areas, and get an email when something new is listed.",
+    "intro": "There {count, plural, =1 {is} other {are}} currently {formatted} rental {count, plural, =1 {apartment} other {apartments}} available in {city} from {sources}. Hitta Lyan gathers the listings and tells you when a new one suits you.",
+    "cta": "Watch {city} – get started for free",
+    "openQueue": "See everything from {agency}",
+    "toList": "Go to the apartments",
+    "rentTitle": "What does it cost to rent in {city}?",
+    "rooms": "{rooms, plural, =1 {1 room} =5 {5 rooms or more} other {# rooms}}",
+    "perMonth": "{rent}/month",
+    "basedOn": "{count} listings",
+    "rentNote": "The median rent among current listings: half are cheaper and half are more expensive.",
+    "latestTitle": "Latest apartments in {city}",
+    "empty": "There are no rental apartments available in {city} right now.",
+    "delayNote": "Brand new listings appear here after a while. With an account you see them straight away in the list.",
+    "areasTitle": "Areas with the most available apartments in {city}",
+    "howTitle": "How to get a rental apartment in {city}",
+    "howQueue": "At {agency}, an apartment usually goes to the applicant who has been in the queue the longest. Join the queue early, even if you are not moving yet. You sign up directly with the agency.",
+    "howHomeq": "On HomeQ, private landlords list their own apartments, each with its own queue and rules. You may find an apartment in {city} there even with a short queue time.",
+    "howWatch": "With Hitta Lyan you choose area, size and maximum rent in {city}, and get an email or notification when a suitable apartment is listed, so you have time to apply before the deadline.",
+    "otherTitle": "More cities"
   }
 }

@@ -157,6 +157,7 @@ src/app/
     bevakningar/        Sparade filter, kräver Pro
     konto/ pro/ admin/
     kontakt/            Kontaktformulär, kräver inloggning
+    hyresratter/[stad]/ Stadssidor för sökmotorer
     om-oss/ ansvarsfriskrivning/
   (auth)/               login, register, glomt-losenord
   api/                  auth, cron/poll, push, stripe
@@ -785,6 +786,11 @@ Koden ligger i `src/lib/instagram/`.
   kanonisk adress. Nya öppna sidor ska använda den. Sätt aldrig `alternates` i
   rotlayouten, den ärvs. Texterna ligger under `meta` i ordlistorna, och annonssidans
   byggs av rum, yta, hyra och sista dag. Inga `keywords`: Google läser dem inte.
+- **Stadssidorna `/hyresratter/<stad>`** (`src/lib/cities.ts`) finns för att listan väljer kö
+  med en cookie: en robot ser bara Stockholm. De visar kommunens annonser från alla källor,
+  medianhyra per storlek och områden. Alla ser samma sida, så fördröjningen för utloggade
+  gäller även inloggade där, och svaret sparas i en timme (`unstable_cache`). Håll dem
+  lätta: ingen karta, inga listkort, ingen förhämtning.
 - **Borttagna och låsta annonser har `noindex`.** Lås aldrig upp uppgifter i metadata som
   utloggade inte får se på sidan.
 - **`robots.ts`** spärrar inloggade sidor och några datainsamlande robotar. Spärra aldrig

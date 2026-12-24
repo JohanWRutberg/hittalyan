@@ -368,6 +368,15 @@ yttre formuläret.
 - **Mailen är kvar i ljust läge.** E-postklienter stödjer inte teman pålitligt, och
   mallarna i `notify.ts` ska inte röras.
 
+## Julsnön
+
+Startsidan, stadssidorna och Om oss har fallande snö **1 december–6 januari** svensk tid
+(`<Snowfall />`, säsongen i `src/lib/snow.ts`). Resten av året skickas inget till
+webbläsaren. Den är ren CSS och animerar bara `transform`; Motion hade kört JavaScript
+varje bildruta. Den ligger med flit **inte** på `/lagenheter`: kartan och korten är redan
+tunga på mobilen. Knappen nere till höger stänger av den (localStorage), och vid
+`prefers-reduced-motion` finns varken snö eller knapp.
+
 ## Ikoner
 
 Favicon och app-ikoner ritas av `scripts/generate-icons.mjs` ur samma symbol som

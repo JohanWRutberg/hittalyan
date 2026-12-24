@@ -1007,6 +1007,11 @@
       }
     }
   },
+  "snow": {
+    "label": "Snow",
+    "off": "Turn off the snow",
+    "on": "Let it snow"
+  },
   "theme": {
     "label": "Appearance",
     "system": "System",

@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { AppNav, PublicNav } from "@/components/nav";
 import { FadeIn } from "@/components/motion";
 import { SiteFooter } from "@/components/site-footer";
+import { Snowfall } from "@/components/snowfall";
 import { SwedenMap } from "@/components/sweden-map";
 import { getSession } from "@/lib/session";
 import { getLandingStats } from "@/lib/landing-stats";
@@ -107,6 +108,7 @@ export default async function LandingPage() {
       </main>
 
       <SiteFooter />
+      <Snowfall />
     </div>
   );
 }

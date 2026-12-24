@@ -895,3 +895,76 @@ input[type="radio"]:not(:disabled),
     animation-name: none;
   }
 }
+
+/* ---------- Julsnön (components/snow-layer.tsx) ----------
+   Bara `transform` och `opacity` animeras: allt annat hade gett layout- eller
+   målningsarbete varje bildruta. Fallet ligger på det yttre elementet och gungningen
+   på det inre, eftersom båda är transformer. */
+.snow {
+  /* Vitt syns inte mot den ljusa sidan, så där är flingorna isblå. */
+  --snow: #7fa9c4;
+}
+
+[data-theme="dark"] .snow {
+  --snow: #dcecf7;
+}
+
+.snow-sky {
+  color: var(--snow);
+  animation: snow-in 1.5s ease-out;
+}
+
+.snow-flake {
+  position: absolute;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  opacity: var(--fade);
+  animation: snow-fall var(--fall) linear var(--start) infinite;
+}
+
+.snow-sway {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: snow-sway var(--sway) ease-in-out var(--start) infinite alternate;
+}
+
+/* Mjuk kant med övertoning i stället för blur(), som är dyrt på mobilen. */
+.snow-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, currentColor 35%, transparent 72%);
+}
+
+@media (width < 40rem) {
+  .snow-flake:nth-child(even) {
+    display: none;
+  }
+}
+
+@keyframes snow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes snow-fall {
+  from {
+    transform: translate3d(0, -40px, 0);
+  }
+  to {
+    transform: translate3d(0, calc(100vh + 40px), 0);
+  }
+}
+
+@keyframes snow-sway {
+  from {
+    transform: translate3d(calc(var(--drift) * -1), 0, 0) rotate(calc(var(--turn) * -1));
+  }
+  to {
+    transform: translate3d(var(--drift), 0, 0) rotate(var(--turn));
+  }
+}

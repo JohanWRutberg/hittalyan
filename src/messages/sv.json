@@ -1007,6 +1007,11 @@
       }
     }
   },
+  "snow": {
+    "label": "Snö",
+    "off": "Stäng av snön",
+    "on": "Låt det snöa"
+  },
   "theme": {
     "label": "Utseende",
     "system": "System",

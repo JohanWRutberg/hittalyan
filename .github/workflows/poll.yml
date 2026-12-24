@@ -18,7 +18,21 @@ jobs:
     if: github.event.schedule != '17 4 1,15 * *'
     runs-on: ubuntu-latest
     steps:
+      # Nattpaus kl. 01–06 svensk tid: nästan inget nytt kommer då, och varje varv
+      # äter av Vercels kvot för CPU-tid. Stockholm släpper annonser runt midnatt,
+      # så pausen får inte börja tidigare. Klockan läses här och inte i cron-raden,
+      # som går i UTC och inte känner till sommartid. En manuell körning går alltid.
+      - name: Nattpaus?
+        id: natt
+        run: |
+          hour=$(TZ=Europe/Stockholm date +%H)
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$hour" -ge 1 ] && [ "$hour" -lt 6 ]; then
+            echo "Nattpaus (klockan är $hour i Sverige), inget anrop görs."
+            echo "paus=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Trigger poll
+        if: steps.natt.outputs.paus != 'true'
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -71,7 +85,7 @@ jobs:
       # vad klockan är och gör oftast ingenting, så den anropas varje körning. Ett
       # fel här ska inte göra pollningen röd: appen mailar själv om det går fel.
       - name: Instagram – skapa dagens förslag och publicera om det är dags
-        if: always()
+        if: always() && steps.natt.outputs.paus != 'true'
         continue-on-error: true
         env:
           APP_URL: ${{ secrets.APP_URL }}

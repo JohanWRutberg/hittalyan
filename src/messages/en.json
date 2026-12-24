@@ -51,7 +51,7 @@
     "ariaAccount": "Settings and account"
   },
   "landing": {
-    "badge": "Watching {count} queues around the clock",
+    "badge": "Watching {count} queues for you",
     "title": "Never miss a new rental apartment again.",
     "lead": "Hitta Lyan keeps an eye on new listings from {sources}, and sends you an email and a push notification the moment something matches your area, room count, rent – or a specific building you have your heart set on.",
     "cta": "Get started for free",

@@ -185,6 +185,10 @@ av dynamiska sidor helt, eftersom det inte finns något att förhämta.
 - `src/app/(app)/loading.tsx` är skelettet för alla inloggade sidor, och
   `lagenheter/loading.tsx` det egna för annonslistan. Byggstenarna finns i
   `components/skeleton.tsx`. **Lägg till ett skelett när du lägger till en tung sida.**
+- **Annonskorten har `prefetch={false}`.** Next förhämtar varje länk som syns, och för en
+  sida med `loading.tsx` är det ett riktigt serveranrop. En visning av listan gav 64
+  anrop bara för korten, och Vercels gratisnivå har fyra timmars CPU-tid i månaden. Menyn
+  förhämtas fortfarande.
 - Frågor som inte beror på varandra ska ligga i samma `Promise.all`. Databasen ligger
   inte i samma rum som funktionen i produktion, så varje extra led i kedjan syns.
 - `getCurrentUser()` i `market-context.ts` är `cache()`ad och hämtar användarraden en
@@ -869,7 +873,7 @@ tar ungefär 20–25 sekunder.
 - **Larm en gång per incident** (`src/lib/poll-health.ts`), via mail till `ALERT_EMAIL`
   (standard `CONTACT_EMAIL`): när en kö misslyckats tre körningar i rad, direkt när
   spärren slår till, och en gång när kön fungerar igen. Vercels dagliga körning larmar
-  dessutom om GitHubs schema slutat anropa (tre timmar utan körning) – GitHub pausar
+  dessutom om GitHubs schema slutat anropa (åtta timmar utan körning, med plats för nattpausen) – GitHub pausar
   schemalagda jobb i publika repon efter 60 dagar utan aktivitet. Det hände 28 nov 2026.
   Jobbet `keepalive` i `poll.yml` slår därför på workflowet via API:t den 1:a och 15:e
   varje månad, vilket nollställer räkningen. Det hjälper bara så länge jobbet är igång –
@@ -902,6 +906,9 @@ tar ungefär 20–25 sekunder.
   misslyckad, mitt i, med annonserna redan sparade.
 - Adminportalen visar **ej levererade notiser** per körning och totalt senaste dygnet.
   Är den rutan röd ligger felet i mailet eller pushen, inte i hämtningen.
+- **Nattpaus kl. 01–06 svensk tid**, i `poll.yml` och inte i appen, så att funktionen
+  inte ens väcks. Den sparar Vercels CPU-tid. Börja den inte tidigare: Stockholm släpper
+  annonser runt midnatt. Manuell körning går alltid.
 - Schemat: **GitHub Actions anropar var 30:e minut** (`.github/workflows/poll.yml`), inte Vercels
   cron, eftersom Hobby-planen bara tillåter en körning per dygn. Actions-minuter är
   gratis på publika repon. GitHubs schemaläggare är ungefärlig: körningar kommer sent och

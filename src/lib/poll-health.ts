@@ -38,10 +38,11 @@ const FAILURES_BEFORE_ALERT = 3;
 
 /**
  * Hur länge det får gå mellan två körningar innan schemat räknas som stannat.
- * GitHub är ofta sen och hoppar ibland över en körning, men tre timmar utan en
- * enda är inte slarv längre.
+ * GitHub är ofta sen och hoppar ibland över en körning, och kl. 01–06 svensk tid
+ * är det nattpaus (se poll.yml). Vakten går kl. 7 på vintern: med en kortare gräns
+ * hade en enda sen morgonkörning gett falskt larm.
  */
-const SCHEDULE_STALE_MS = 3 * 60 * 60 * 1000;
+const SCHEDULE_STALE_MS = 8 * 60 * 60 * 1000;
 
 const adminUrl = () => `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/admin`;
 

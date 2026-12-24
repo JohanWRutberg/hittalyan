@@ -114,6 +114,9 @@ export function ListingCard({
         den förstorar bilden i stället för att öppna sidan. */}
     <Link
       href={listingPath(l.id)}
+      // Ingen förhämtning: varje kort som syns hade annars gett ett eget anrop till
+      // servern (60 kort = 60 anrop), och det äter av Vercels kvot för CPU-tid.
+      prefetch={false}
       // Trycket som bara markerar huset på kartan navigerar inte, och ska då inte
       // tända laddningshuset (som annars lyssnar på alla interna länkklick).
       data-no-page-loader={noHover && !armed ? "" : undefined}

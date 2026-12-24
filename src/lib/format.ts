@@ -42,11 +42,20 @@ export const formatYearsShort = (y: number, locale: Locale = "sv") =>
 
 const toDate = (d: Date | string) => (typeof d === "string" ? new Date(d) : d);
 
+/**
+ * Alla datum och klockslag skrivs i svensk tid. Servern kör i UTC, och utan fast zon
+ * stod "uppdaterat 11:03" när klockan var 12:03. Sista dag och ködatum sparas mitt på
+ * dagen eller vid midnatt UTC och hamnar på samma dygn i svensk tid.
+ */
+const TIME_ZONE = "Europe/Stockholm";
+
 export const formatDate = (d: Date | string | null | undefined, locale: Locale = "sv") =>
-  d ? new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "medium" }).format(toDate(d)) : "–";
+  d ? new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "medium", timeZone: TIME_ZONE }).format(toDate(d)) : "–";
 
 export const formatDateTime = (d: Date | string | null | undefined, locale: Locale = "sv") =>
-  d ? new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "medium", timeStyle: "short" }).format(toDate(d)) : "–";
+  d
+    ? new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(toDate(d))
+    : "–";
 
 /**
  * Dag och klockslag i svensk tid, t.ex. "12 dec. 14:20". Tidszonen är fast: servern
@@ -61,14 +70,14 @@ export const formatStamp = (d: Date | string | null | undefined, locale: Locale 
         month: "short",
         hour: "2-digit",
         minute: "2-digit",
-        timeZone: "Europe/Stockholm",
+        timeZone: TIME_ZONE,
       }).format(toDate(d))
     : "–";
 
 /** Klockslag i svensk tid, t.ex. "18:00". Fast tidszon av samma skäl som `formatStamp()`. */
 export const formatClock = (d: Date | string | null | undefined, locale: Locale = "sv") =>
   d
-    ? new Intl.DateTimeFormat(intlTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" }).format(toDate(d))
+    ? new Intl.DateTimeFormat(intlTag(locale), { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(toDate(d))
     : "–";
 
 /** Antal år och dagar sedan ett datum, t.ex. { years: 4, days: 112, totalDays: 1573 } */

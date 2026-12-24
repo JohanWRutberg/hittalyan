@@ -372,6 +372,34 @@ export async function publishDue(now = new Date()) {
   }
 }
 
+/**
+ * Finns det något för `instagramTick()` att göra? Det schemalagda jobbet frågar här
+ * först, så att Vercel inte väcks varje halvtimme för att svara "nej". Villkoren ska
+ * täcka allt ticken gör: skapa dagens platser, publicera, stämma av misslyckade och
+ * lägga undan gamla. Hellre ett anrop för mycket än ett inlägg som inte går ut.
+ */
+export async function instagramNeedsTick(now = new Date()): Promise<boolean> {
+  const t = now.getTime();
+  const open = await prisma.instagramPost.count({
+    where: {
+      OR: [
+        { status: "failed" },
+        { status: "pending", manual: false, slotAt: { lte: now } },
+        { status: "pending", slotAt: { lt: new Date(t - LATE_PUBLISH_MS) } },
+        { status: "pending", manual: true, createdAt: { lt: new Date(t - MANUAL_PENDING_DAYS * DAY_MS) } },
+      ],
+    },
+  });
+  if (open > 0) return true;
+  if (stockholmClock(now).hour < PROPOSAL_HOUR) return false;
+  const slots = slotsOn(now).filter((s) => t <= s.at.getTime() + LATE_CREATE_MS);
+  if (slots.length === 0) return false;
+  const created = await prisma.instagramPost.count({
+    where: { OR: slots.map((s) => ({ market: s.market, slotAt: s.at })) },
+  });
+  return created < slots.length;
+}
+
 /** Det som cron gör varje gång: skapar dagens platser och publicerar det som är dags. */
 export async function instagramTick(now = new Date()) {
   const planned = await planToday(now);

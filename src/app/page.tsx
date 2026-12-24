@@ -7,7 +7,7 @@ import { FadeIn } from "@/components/motion";
 import { SiteFooter } from "@/components/site-footer";
 import { SwedenMap } from "@/components/sweden-map";
 import { getSession } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import { getLandingStats } from "@/lib/landing-stats";
 import { formatDateTime, formatList, formatNumber } from "@/lib/format";
 import type { Locale } from "@/i18n/config";
 import { MARKETS, marketInfo } from "@/lib/markets";
@@ -22,13 +22,7 @@ export default async function LandingPage() {
   const t = await getTranslations("landing");
   const tc = await getTranslations("common");
   const locale = (await getLocale()) as Locale;
-  const [session, activeCount, lastRun, perMarket] = await Promise.all([
-    getSession(),
-    prisma.listing.count({ where: { active: true } }),
-    prisma.pollRun.findFirst({ where: { ok: true }, orderBy: { startedAt: "desc" } }),
-    prisma.listing.groupBy({ by: ["market"], where: { active: true }, _count: { _all: true } }),
-  ]);
-  const activeByMarket = new Map(perMarket.map((r) => [r.market, r._count._all]));
+  const [session, stats] = await Promise.all([getSession(), getLandingStats()]);
 
   const features = [
     { icon: Filter, key: "filter" },
@@ -64,12 +58,12 @@ export default async function LandingPage() {
               </Link>
             </div>
             <p className="mt-6 text-sm text-muted">
-              {t.rich("activeNow", { count: formatNumber(activeCount, locale), strong: (c) => <strong className="text-ink">{c}</strong> })}
-              {lastRun?.finishedAt && t("updatedAt", { time: formatDateTime(lastRun.finishedAt, locale) })}
+              {t.rich("activeNow", { count: formatNumber(stats.total, locale), strong: (c) => <strong className="text-ink">{c}</strong> })}
+              {stats.updatedAt && t("updatedAt", { time: formatDateTime(new Date(stats.updatedAt), locale) })}
             </p>
           </FadeIn>
           <FadeIn delay={0.15} className="lg:w-[21rem]">
-            <SwedenMap counts={Object.fromEntries(activeByMarket)} />
+            <SwedenMap counts={stats.byMarket} />
           </FadeIn>
           </div>
         </section>
@@ -88,7 +82,7 @@ export default async function LandingPage() {
                     {info.name !== info.short && <p className="truncate text-xs text-muted">{info.name}</p>}
                     <p className="mt-1 text-sm text-accent">
                       {t.rich("activeNow", {
-                        count: formatNumber(activeByMarket.get(m) ?? 0, locale),
+                        count: formatNumber(stats.byMarket[m] ?? 0, locale),
                         strong: (c) => <strong>{c}</strong>,
                       })}
                     </p>

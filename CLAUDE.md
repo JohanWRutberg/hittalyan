@@ -186,9 +186,12 @@ av dynamiska sidor helt, eftersom det inte finns något att förhämta.
 - `src/app/(app)/loading.tsx` är skelettet för alla inloggade sidor, och
   `lagenheter/loading.tsx` det egna för annonslistan. Byggstenarna finns i
   `components/skeleton.tsx`. **Lägg till ett skelett när du lägger till en tung sida.**
+- **Startsidans siffror sparas i tio minuter** (`src/lib/landing-stats.ts`). Tidsperioden
+  ligger i nyckeln: `revalidate` ensamt visar först det gamla svaret, och morgonens första
+  besökare hade sett nattens "uppdaterat"-tid.
 - **Annonskorten har `prefetch={false}`.** Next förhämtar varje länk som syns, och för en
   sida med `loading.tsx` är det ett riktigt serveranrop. En visning av listan gav 64
-  anrop bara för korten, och Vercels gratisnivå har fyra timmars CPU-tid i månaden. Menyn
+  anrop bara för korten, och Vercels gratisnivå har fyra timmars CPU-tid per 30 dagar. Menyn
   förhämtas fortfarande.
 - Frågor som inte beror på varandra ska ligga i samma `Promise.all`. Databasen ligger
   inte i samma rum som funktionen i produktion, så varje extra led i kedjan syns.
@@ -855,7 +858,21 @@ dag ändras över tid), avaktiverar borttagna och notifierar matchande bevakning
 Frågorna är batchade eftersom serverless-funktioner har kort tidsgräns. En hel körning
 tar ungefär 20–25 sekunder.
 
-- **Cron-jobbet anropar en förmedling i taget** (`?market=<kod>`), så att var och en får
+- **Hämtningen körs på GitHubs maskin**, inte på Vercel: `poll.yml` kör
+  `scripts/poll-cron.ts`, samma kod mot samma databas. Vercels gratisnivå har fyra timmars
+  CPU-tid per **rullande 30 dagar** (inget månadsskifte), delat mellan ägarens alla projekt,
+  och hittalyan stod för 71 % när mailet om 75 % kom i december 2026.
+  - **Loggen är publik.** Skriptet tystar allt koden skriver och loggar bara antal och
+    felkoder: ett fel från Resend kan bära en mailadress. Orsaken står i adminportalen.
+  - Hemligheterna i GitHub ska ha **samma värden som i Vercel**. Fel VAPID-nycklar gör att
+    ingen push går fram. Saknas en obligatorisk hemlighet körs inget på GitHub.
+  - **Vercel är reserven**: blir hämtningen inte klar anropas cron-endpointen som förut.
+    Det som redan hämtats står inte på tur och hoppas över. Utan hemligheten `DATABASE_URL`
+    går allt via Vercel. Reserven syns som en varning i körningen under Actions.
+  - En källa som krånglar tas **inte** om via Vercel: felet är bokfört och larmas som vanligt.
+  - Instagram körs kvar på Vercel men väcks bara när `instagramNeedsTick()` säger att det
+    finns något att göra. Får `instagramTick()` en ny uppgift måste villkoret följa med.
+- **Reserven anropar en förmedling i taget** (`?market=<kod>`), så att var och en får
   hela funktionens 60 sekunder för sig. När alla trängdes i samma anrop slog
   bildhämtningen i taket och Vercel svarade 504.
 - **`DEFAULT_RUN_MS` gäller hela körningen**, inte bara extraanropen. Listhämtningar och
@@ -928,7 +945,7 @@ tar ungefär 20–25 sekunder.
 - **Nattpaus kl. 01–06 svensk tid**, i `poll.yml` och inte i appen, så att funktionen
   inte ens väcks. Den sparar Vercels CPU-tid. Börja den inte tidigare: Stockholm släpper
   annonser runt midnatt. Manuell körning går alltid.
-- Schemat: **GitHub Actions anropar var 30:e minut** (`.github/workflows/poll.yml`), inte Vercels
+- Schemat: **GitHub Actions kör var 30:e minut** (`.github/workflows/poll.yml`), inte Vercels
   cron, eftersom Hobby-planen bara tillåter en körning per dygn. Actions-minuter är
   gratis på publika repon. GitHubs schemaläggare är ungefärlig: körningar kommer sent och
   ibland inte alls, vilket är ofarligt eftersom varje körning tar igen det som missats.

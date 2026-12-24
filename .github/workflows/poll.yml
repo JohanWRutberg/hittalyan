@@ -1,9 +1,19 @@
-# Anropar poll-endpointen var 30:e minut, en kö per anrop. Hur ofta varje kö faktiskt hämtas
-# bestäms i koden (pollEveryMinutes i src/lib/markets.ts): en kö som inte står på tur hoppas
-# över av endpointen, så loopen nedan behöver inte känna till takten. Vercel Hobby tillåter bara cron en gång per dag,
-# så detta workflow ger den täta pollningen gratis (obegränsade Actions-minuter på publika repon).
+# Hämtar annonserna var 30:e minut, **på GitHubs egen maskin**: scripts/poll-cron.ts kör
+# samma kod som appen, mot samma databas. Förut anropades Vercel för varje kö, och den
+# CPU-tiden var en av de största posterna i gratisnivåns fyra timmar per 30 dagar.
+# GitHubs minuter är gratis på publika repon.
+#
+# Vercel är reserven: saknas hemligheterna, eller går något i kedjan sönder, anropas
+# cron-endpointen där som förut, en kö per anrop. Vill du tillbaka till det helt räcker
+# det att ta bort hemligheten DATABASE_URL.
+#
+# Hur ofta varje kö faktiskt hämtas bestäms i koden (pollEveryMinutes i src/lib/markets.ts).
 # Kör på :05 och :35 för att undvika de mest belastade tiderna i GitHub Actions-schemaläggaren
-# (hel- och halvtimmar). Sätt secrets APP_URL och CRON_SECRET i GitHub.
+# (hel- och halvtimmar).
+#
+# Secrets: APP_URL, CRON_SECRET, DATABASE_URL, RESEND_API_KEY, EMAIL_FROM,
+# NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT – samma värden som i Vercel.
+# Valfria: CONTACT_EMAIL, ALERT_EMAIL. **Loggen är publik**, skriv aldrig ut värden i den.
 name: Poll bostadsförmedlingarna
 
 on:
@@ -13,10 +23,19 @@ on:
     - cron: "17 4 1,15 * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   poll:
     if: github.event.schedule != '17 4 1,15 * *'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Två körningar samtidigt hade hämtat samma sak två gånger.
+    concurrency: poll
+    env:
+      # Bara ja eller nej, aldrig värdet: resten av jobbet ska inte se hemligheten.
+      PA_GITHUB: ${{ secrets.DATABASE_URL != '' }}
     steps:
       # Nattpaus kl. 01–06 svensk tid: nästan inget nytt kommer då, och varje varv
       # äter av Vercels kvot för CPU-tid. Stockholm släpper annonser runt midnatt,
@@ -31,8 +50,49 @@ jobs:
             echo "paus=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Trigger poll
-        if: steps.natt.outputs.paus != 'true'
+      # Allt fram till reserven får misslyckas utan att jobbet blir rött.
+      - uses: actions/checkout@v4
+        id: kod
+        if: steps.natt.outputs.paus != 'true' && env.PA_GITHUB == 'true'
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        id: node
+        if: steps.kod.outcome == 'success'
+        continue-on-error: true
+        with:
+          node-version: 24
+          cache: npm
+
+      # Hemligheterna finns inte här: paketens installationsskript ska inte se dem.
+      - name: Installera
+        id: paket
+        if: steps.node.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: npm ci --no-audit --no-fund
+
+      - name: Hämta annonser på GitHub
+        id: hamta
+        if: steps.paket.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.APP_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+        run: npx tsx scripts/poll-cron.ts
+
+      - name: Reserv – hämta via Vercel
+        if: steps.natt.outputs.paus != 'true' && steps.hamta.outputs.klart != 'true'
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -55,6 +115,10 @@ jobs:
               -H "Authorization: Bearer $CRON_SECRET" \
               "$APP_URL/api/cron/poll?market=$1"
           }
+
+          if [ "$PA_GITHUB" = "true" ]; then
+            echo "::warning::Hämtningen på GitHub blev inte klar, Vercel tar över. Det kostar CPU-tid där."
+          fi
 
           fail=0
           for market in stockholm vast syd uppsala homeq; do
@@ -82,10 +146,12 @@ jobs:
       # Instagram: dagens förslag skapas och mailas från kl. 7 svensk tid, och
       # varje inlägg publiceras på sin tid (Stockholm 9 och 18, övriga köer kl. 19
       # en dag i veckan) om ingen tagit ställning till det. Endpointen vet själv
-      # vad klockan är och gör oftast ingenting, så den anropas varje körning. Ett
+      # vad klockan är, så ett anrop för mycket gör ingen skada. Ett
       # fel här ska inte göra pollningen röd: appen mailar själv om det går fel.
       - name: Instagram – skapa dagens förslag och publicera om det är dags
-        if: always() && steps.natt.outputs.paus != 'true'
+        # Hämtningen svarar på om det finns något att göra. Svarade den inte anropas
+        # endpointen ändå.
+        if: always() && steps.natt.outputs.paus != 'true' && steps.hamta.outputs.instagram != 'false'
         continue-on-error: true
         env:
           APP_URL: ${{ secrets.APP_URL }}

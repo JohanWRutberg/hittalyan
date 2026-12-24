@@ -73,15 +73,16 @@ export default async function LandingPage() {
           <FadeIn className="card p-6">
             <h2 className="text-lg font-semibold">{t("cities.title", { count: MARKETS.length })}</h2>
             <p className="mt-1 text-sm text-muted">{t("cities.lead")}</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Alla köer på en rad från xl. Korten blir smala, så texten är något mindre där. */}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 xl:gap-2">
               {MARKETS.map((m) => {
                 const info = marketInfo(m);
                 return (
-                  <div key={m} className="rounded-2xl border border-line bg-canvas px-4 py-3">
+                  <div key={m} className="rounded-2xl border border-line bg-canvas px-4 py-3 xl:px-3">
                     <p className="font-semibold">{info.short}</p>
                     {/* Boplats Väst och Syd heter redan sitt förmedlingsnamn i etiketten. */}
-                    {info.name !== info.short && <p className="truncate text-xs text-muted">{info.name}</p>}
-                    <p className="mt-1 text-sm text-accent">
+                    {info.name !== info.short && <p className="truncate text-xs text-muted xl:text-[11px]">{info.name}</p>}
+                    <p className="mt-1 text-sm text-accent xl:text-xs">
                       {t.rich("activeNow", {
                         count: formatNumber(stats.byMarket[m] ?? 0, locale),
                         strong: (c) => <strong>{c}</strong>,

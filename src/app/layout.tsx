@@ -17,6 +17,8 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
   return {
+    // Gör sidornas kanoniska adresser (se lib/seo.ts) fullständiga.
+    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
     title: { default: t("title"), template: t("template") },
     description: t("description"),
     applicationName: "Hitta Lyan",

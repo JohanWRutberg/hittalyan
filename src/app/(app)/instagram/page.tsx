@@ -7,6 +7,7 @@ import { formatDate, formatKr, formatRum, formatYta } from "@/lib/format";
 import { listingPath } from "@/lib/listing-page";
 import { placeOf } from "@/lib/instagram/caption";
 import type { Locale } from "@/i18n/config";
+import { publicMetadata } from "@/lib/seo";
 
 /**
  * Sidan som länken i Instagramprofilen (@hittalyan) pekar på. Länkar i
@@ -18,8 +19,8 @@ import type { Locale } from "@/i18n/config";
  * annonssidan går att se även utan konto.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta.pages");
-  return { title: t("instagram") };
+  const t = await getTranslations("meta");
+  return publicMetadata({ title: t("pages.instagram"), description: t("descriptions.instagram"), path: "/instagram" });
 }
 
 const PROFILE_URL = "https://www.instagram.com/hittalyan/";

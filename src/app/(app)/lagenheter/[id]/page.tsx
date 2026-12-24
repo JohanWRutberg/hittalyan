@@ -11,9 +11,10 @@ import { getCurrentUser, getQueueDate } from "@/lib/market-context";
 import { hasPro } from "@/lib/plan";
 import { marketInfo, marketOf } from "@/lib/markets";
 import { needsLiveRefresh, queueYears, withFreshQueueDates } from "@/lib/chance";
-import { formatDate, formatNumber, formatVaning, formatYta, hoursAgo, isRecent } from "@/lib/format";
+import { formatDate, formatKr, formatNumber, formatRum, formatVaning, formatYta, hoursAgo, isRecent } from "@/lib/format";
 import { listingPath, PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Locale } from "@/i18n/config";
+import { publicMetadata } from "@/lib/seo";
 import { HoveredListingProvider } from "@/components/hovered-listing";
 import { ListingImages } from "@/components/listing-images";
 import { ListingsMap, type MapPoint } from "@/components/listings-map";
@@ -53,9 +54,29 @@ function isLocked(listing: Listing, loggedIn: boolean) {
 
 export async function generateMetadata({ params }: PageProps<"/lagenheter/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const [listing, session, t] = await Promise.all([getListing(idOf(id)), getSession(), getTranslations("meta.pages")]);
-  if (!listing || isLocked(listing, !!session)) return { title: t("listing") };
-  return { title: `${listing.gatuadress}, ${listing.stadsdel}` };
+  const [listing, session, t] = await Promise.all([getListing(idOf(id)), getSession(), getTranslations("meta")]);
+  // Låst eller borta: inget för sökmotorer, och inte ens adressen får synas i titeln.
+  if (!listing || isLocked(listing, !!session)) return { title: t("pages.listing"), robots: { index: false } };
+  const locale = (await getLocale()) as Locale;
+  const listingMarket = marketOf(listing.market);
+  const info = marketInfo(listingMarket);
+  const facts = [
+    listing.antalRum != null && formatRum(listing.antalRum, locale),
+    listing.yta != null && formatYta(listing.yta),
+    listing.hyra != null && t("rent", { rent: formatKr(listing.hyra, locale) }),
+  ].filter(Boolean);
+  const deadline = info.hasDeadline && listing.annonseradTill ? t("applyBy", { date: formatDate(listing.annonseradTill, locale) }) : "";
+  // Enstaka annonser saknar både stadsdel och kommun. Då får köns område stå i stället.
+  const place = [...new Set([listing.stadsdel, listing.kommun].filter(Boolean))].join(", ") || t(`places.${listingMarket}`);
+  return {
+    ...publicMetadata({
+      title: t("listingTitle", { address: [listing.gatuadress, listing.stadsdel || listing.kommun].filter(Boolean).join(", ") }),
+      description: [t("descriptions.listing", { place, source: info.name }), facts.length ? `${facts.join(", ")}.` : "", deadline].filter(Boolean).join(" "),
+      path: listingPath(listing.id),
+    }),
+    // En uthyrd lägenhet ska inte ligga kvar bland sökträffarna.
+    ...(listing.active ? {} : { robots: { index: false } }),
+  };
 }
 
 export default async function ListingPage({ params }: PageProps<"/lagenheter/[id]">) {

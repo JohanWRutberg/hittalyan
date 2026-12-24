@@ -27,10 +27,19 @@ import { cookies } from "next/headers";
 import { hasSearch, parseSavedSearch, savedSearchCookie, searchQueryOf } from "@/lib/saved-search";
 import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import { pageParam, pageWindow } from "@/lib/pagination";
+import { publicMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta.pages");
-  return { title: t("listings") };
+/** Titel och beskrivning följer den kö som visas. Sökrobotar har ingen cookie och ser Stockholm. */
+export async function generateMetadata({ searchParams }: PageProps<"/lagenheter">): Promise<Metadata> {
+  const [t, market, sp] = await Promise.all([getTranslations("meta"), getCurrentMarket(), searchParams]);
+  const page = pageParam(sp.sida);
+  const place = t(`places.${market}`);
+  return publicMetadata({
+    title: t("listingsTitle", { place }),
+    description: t("descriptions.listings", { place, source: marketInfo(market).name }),
+    // Filter och sortering ger ingen egen sida för utloggade, men sidbläddringen gör det.
+    path: page > 1 ? `/lagenheter?sida=${page}` : "/lagenheter",
+  });
 }
 
 /** Sidbläddring sker i webbläsaren; det här är bara ett tak på hur mycket vi skickar dit. */

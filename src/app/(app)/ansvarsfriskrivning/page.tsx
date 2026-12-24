@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { ProsePage } from "@/components/prose-page";
+import { publicMetadata } from "@/lib/seo";
 
 const SECTIONS = ["source", "accuracy", "noAffiliation", "noApplication", "chance", "queueTime", "availability", "liability", "cookies"] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta.pages");
-  return { title: t("disclaimer") };
+  const t = await getTranslations("meta");
+  return publicMetadata({ title: t("pages.disclaimer"), description: t("descriptions.disclaimer"), path: "/ansvarsfriskrivning" });
 }
 
 export default async function DisclaimerPage() {

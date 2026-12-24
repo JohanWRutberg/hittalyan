@@ -1,5 +1,23 @@
 {
   "meta": {
+    "listingsTitle": "Available rental apartments in {place}",
+    "listingTitle": "Rental apartment {address}",
+    "rent": "{rent}/month",
+    "applyBy": "Apply by {date}.",
+    "places": {
+      "stockholm": "Stockholm",
+      "vast": "Gothenburg",
+      "syd": "Malmö and Skåne",
+      "uppsala": "Uppsala",
+      "homeq": "all of Sweden"
+    },
+    "descriptions": {
+      "listings": "Browse available rental apartments in {place} from {source} on a map, with rent, size and photos. Watch your area and get an email when a new one is listed.",
+      "listing": "Rental apartment available in {place}, via {source}.",
+      "about": "Hitta Lyan watches the housing queues in Stockholm, Gothenburg, Malmö and Uppsala, plus HomeQ. Read about who we are and how the service works.",
+      "instagram": "The apartments from @hittalyan on Instagram. See photos, rent and size, and find your way to the listing.",
+      "disclaimer": "How Hitta Lyan uses data from the housing agencies, what applies to the listings and which cookies we set."
+    },
     "title": "Hitta Lyan – track new rental apartments in Stockholm, Gothenburg, Malmö and Uppsala",
     "template": "%s · Hitta Lyan",
     "description": "Get an email and a push notification the moment a new rental apartment matching your criteria is listed by Bostadsförmedlingen i Stockholm, Boplats Väst, Boplats Syd, Uppsala bostadsförmedling or HomeQ.",

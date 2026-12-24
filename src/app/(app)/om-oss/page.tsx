@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { ProsePage } from "@/components/prose-page";
+import { publicMetadata } from "@/lib/seo";
 
 const SECTIONS = ["what", "why", "how", "independent", "money"] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("meta.pages");
-  return { title: t("about") };
+  const t = await getTranslations("meta");
+  return publicMetadata({ title: t("pages.about"), description: t("descriptions.about"), path: "/om-oss" });
 }
 
 export default async function AboutPage() {

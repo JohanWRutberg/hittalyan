@@ -1,5 +1,23 @@
 {
   "meta": {
+    "listingsTitle": "Lediga lägenheter och hyresrätter i {place}",
+    "listingTitle": "Hyresrätt {address}",
+    "rent": "{rent}/mån",
+    "applyBy": "Sök senast {date}.",
+    "places": {
+      "stockholm": "Stockholm",
+      "vast": "Göteborg",
+      "syd": "Malmö och Skåne",
+      "uppsala": "Uppsala",
+      "homeq": "hela Sverige"
+    },
+    "descriptions": {
+      "listings": "Se lediga hyresrätter i {place} från {source} på karta, med hyra, storlek och bilder. Bevaka ditt område och få mail när en ny lägenhet läggs ut.",
+      "listing": "Ledig hyresrätt i {place}, via {source}.",
+      "about": "Hitta Lyan bevakar bostadsköerna i Stockholm, Göteborg, Malmö och Uppsala samt HomeQ. Läs om vilka vi är och hur tjänsten fungerar.",
+      "instagram": "Lägenheterna från @hittalyan på Instagram. Se bilder, hyra och storlek, och hitta vidare till annonsen.",
+      "disclaimer": "Så använder Hitta Lyan uppgifter från bostadsförmedlingarna, vad som gäller för annonserna och vilka cookies vi sätter."
+    },
     "title": "Hitta Lyan – bevaka nya hyresrätter i Stockholm, Göteborg, Malmö och Uppsala",
     "template": "%s · Hitta Lyan",
     "description": "Få mail och notis direkt när en ny hyresrätt som matchar dina önskemål läggs ut hos Bostadsförmedlingen i Stockholm, Boplats Väst, Boplats Syd, Uppsala bostadsförmedling eller HomeQ.",

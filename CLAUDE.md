@@ -779,6 +779,19 @@ Koden ligger i `src/lib/instagram/`.
 - Granskningssidan är ett ägarverktyg och finns bara på svenska, som driftmailen.
   `/instagram` är publik och finns på båda språken.
 
+## Sökmotorer
+
+- **`publicMetadata()`** (`src/lib/seo.ts`) ger varje öppen sida egen titel, beskrivning och
+  kanonisk adress. Nya öppna sidor ska använda den. Sätt aldrig `alternates` i
+  rotlayouten, den ärvs. Texterna ligger under `meta` i ordlistorna, och annonssidans
+  byggs av rum, yta, hyra och sista dag. Inga `keywords`: Google läser dem inte.
+- **Borttagna och låsta annonser har `noindex`.** Lås aldrig upp uppgifter i metadata som
+  utloggade inte får se på sidan.
+- **`robots.ts`** spärrar inloggade sidor och några datainsamlande robotar. Spärra aldrig
+  hela `/api/`: Instagram hämtar inläggens bilder därifrån.
+- **`sitemap.xml/route.ts`** listar öppna sidor och förmedlingarnas annonser, men inte HomeQ
+  (sextusen kortlivade sidor kostar CPU-tid) och inget yngre än `PUBLIC_DELAY_HOURS`.
+
 ## Cookies och statistik
 
 Fem slags cookies sätts utan att fråga, för att tjänsten ska fungera: sessionscookien,

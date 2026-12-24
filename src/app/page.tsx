@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, Filter, Mail, Clock3, ArrowRight } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -10,6 +11,12 @@ import { prisma } from "@/lib/prisma";
 import { formatDateTime, formatList, formatNumber } from "@/lib/format";
 import type { Locale } from "@/i18n/config";
 import { MARKETS, marketInfo } from "@/lib/markets";
+import { publicMetadata } from "@/lib/seo";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("meta");
+  return publicMetadata({ description: t("description"), path: "/" });
+}
 
 export default async function LandingPage() {
   const t = await getTranslations("landing");

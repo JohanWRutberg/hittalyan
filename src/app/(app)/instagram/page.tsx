@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { formatDate, formatKr, formatRum, formatYta } from "@/lib/format";
 import { listingPath } from "@/lib/listing-page";
 import { placeOf } from "@/lib/instagram/caption";
+import { INSTAGRAM_PROFILE_URL } from "@/lib/instagram/profile";
 import type { Locale } from "@/i18n/config";
 import { publicMetadata } from "@/lib/seo";
 
@@ -22,8 +23,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
   return publicMetadata({ title: t("pages.instagram"), description: t("descriptions.instagram"), path: "/instagram" });
 }
-
-const PROFILE_URL = "https://www.instagram.com/hittalyan/";
 
 export default async function InstagramFeedPage() {
   const [t, locale, posts] = await Promise.all([
@@ -44,7 +43,7 @@ export default async function InstagramFeedPage() {
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">{t("title")}</h1>
         <p className="text-muted">{t("intro")}</p>
-        <a href={PROFILE_URL} target="_blank" rel="noreferrer" className="text-sm font-semibold text-accent">
+        <a href={INSTAGRAM_PROFILE_URL} target="_blank" rel="noreferrer" className="text-sm font-semibold text-accent">
           {t("follow")}
         </a>
       </header>

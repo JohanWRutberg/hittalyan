@@ -3,7 +3,9 @@ import { getTranslations } from "next-intl/server";
 import { MARKETS, marketInfo } from "@/lib/markets";
 import { CITY_SLUGS, cityPath } from "@/lib/cities";
 import { getSession } from "@/lib/session";
+import { INSTAGRAM_PROFILE_URL } from "@/lib/instagram/profile";
 import { CookieSettingsButton } from "@/components/cookie-consent";
+import { InstagramIcon } from "@/components/instagram-icon";
 
 /** Sidfot med navigering, förmedlingarna vi bevakar och det juridiska. */
 export async function SiteFooter() {
@@ -19,6 +21,17 @@ export async function SiteFooter() {
         <div className="md:col-span-2">
           <p className="font-bold tracking-tight">Hitta Lyan</p>
           <p className="mt-2 max-w-sm text-sm text-muted">{t("tagline")}</p>
+          <a
+            href={INSTAGRAM_PROFILE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="group mt-4 inline-flex items-center gap-2.5 text-sm font-medium hover:text-accent"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent transition group-hover:scale-105">
+              <InstagramIcon className="size-5" />
+            </span>
+            {t("instagram")}
+          </a>
         </div>
 
         {/* Etiketten tas från rubriken. Två <nav> utan namn går inte att skilja åt

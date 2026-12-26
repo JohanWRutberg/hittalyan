@@ -62,7 +62,7 @@ export function EmailChangeForm({ current }: { current: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">
-        {t("current")}: <span className="font-medium text-ink">{current}</span>
+        {t("current")}: <span className="break-words font-medium text-ink">{current}</span>
       </p>
 
       {step === "idle" ? (

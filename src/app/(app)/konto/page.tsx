@@ -22,6 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("account") };
 }
 
+/**
+ * På mobilen ligger ikonen ovanför avdelningen. Bredvid tog den 60 px, och på en
+ * 360 px bred skärm blev fälten (`min-w-56`) då bredare än kortet.
+ */
+const SECTION = "flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4";
+
 export default async function AccountPage({ searchParams }: PageProps<"/konto">) {
   const t = await getTranslations("account");
   const tm = await getTranslations("markets");
@@ -67,9 +73,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       </div>
 
       <FadeIn className="card p-6">
-        <div className="flex items-start gap-4">
+        <div className={SECTION}>
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><CalendarClock className="size-5" /></span>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold">{t("queue.title")}</h2>
             <p className="text-sm text-muted">{info.name}</p>
             {qt ? (
@@ -91,9 +97,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       </FadeIn>
 
       <FadeIn delay={0.03} className="card p-6">
-        <div className="flex items-start gap-4">
+        <div className={SECTION}>
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Building2 className="size-5" /></span>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold">{tm("accountTitle")}</h2>
             <p className="mt-1 text-sm text-muted">{tm("accountLead")}</p>
             <div className="mt-4"><MarketSwitcher current={market} /></div>
@@ -103,9 +109,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       </FadeIn>
 
       <FadeIn delay={0.05} className="card p-6">
-        <div className="flex items-start gap-4">
+        <div className={SECTION}>
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><ShieldCheck className="size-5" /></span>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold">{t("notifications.title")}</h2>
             <p className="mt-1 text-sm text-muted">
               {t("notifications.lead")} {pushCount > 0 ? t("notifications.enabledOn", { count: pushCount }) : t("notifications.none")}
@@ -120,9 +126,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/konto">)
       </FadeIn>
 
       <FadeIn delay={0.1} className="card p-6">
-        <div className="flex items-start gap-4">
+        <div className={SECTION}>
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Mail className="size-5" /></span>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold">{t("profile.title")}</h2>
             <div className="mt-4"><NameForm value={user.name} /></div>
             <div className="mt-6 border-t border-line pt-5">

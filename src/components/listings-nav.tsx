@@ -39,8 +39,14 @@ export const ListingsNavProvider = ListingsNavContext.Provider;
  * Med `market` sparas varje sökning (se `saved-search.ts`) innan navigeringen, så
  * att servern ser den redan i samma anrop och den finns kvar när man kommer
  * tillbaka från en annan sida.
+ *
+ * `restoredSearch` är sökningen servern hämtade ur cookien. Den skrivs in i adressen
+ * med `replaceState`, men Next minns att sidan hämtades för `/lagenheter` utan
+ * parametrar. Går man dit igen ("Rensa") anser Next att sidan redan finns och
+ * hämtar inget: adressen byttes men träffarna stod kvar, och man fick trycka två
+ * gånger. Därför begärs en ny hämtning uttryckligen i just det fallet.
  */
-export function useListingsNavState(market?: Market): ListingsNav {
+export function useListingsNavState(market?: Market, restoredSearch?: string): ListingsNav {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -50,7 +56,11 @@ export function useListingsNavState(market?: Market): ListingsNav {
     navigate: (href) => {
       if (market) saveSearchFromHref(market, href);
       setPendingHref(href);
-      start(() => router.push(href, { scroll: false }));
+      const staleTarget = !!restoredSearch && !new URL(href, window.location.origin).search;
+      start(() => {
+        router.push(href, { scroll: false });
+        if (staleTarget) router.refresh();
+      });
     },
   };
 }

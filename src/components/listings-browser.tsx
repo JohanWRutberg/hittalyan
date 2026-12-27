@@ -65,7 +65,7 @@ export function ListingsBrowser({
   const { favorites } = useHoveredListing();
   // Sortering och filter navigerar via listan, så att den kan tonas ned medan
   // servern räknar fram den nya (se listings-nav.tsx).
-  const nav = useListingsNavState(market);
+  const nav = useListingsNavState(market, restoredSearch);
   // Laddningshuset medan en sökning, sortering eller rensning laddas.
   usePageLoading(nav.pending, t("loading"));
 

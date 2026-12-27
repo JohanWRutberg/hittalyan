@@ -578,7 +578,9 @@ localStorage hade listan först hämtats ofiltrerad och sedan en gång till. Att
 cookien skrivs *före* anropet är det som gör att "Rensa" fungerar – den går till
 `/lagenheter` och skriver samtidigt en tom sökning. En bevaknings träffar
 (`?bevakning=`) sparas inte. Den återställda sökningen skrivs in i adressen med
-`history.replaceState`, utan ny hämtning.
+`history.replaceState`, utan ny hämtning. Next tror då fortfarande att sidan är hämtad
+för `/lagenheter`, så en rensning därifrån måste begära `router.refresh()`
+(`useListingsNavState`) – annars krävs två tryck på "Rensa".
 
 **Kommun och stadsdel kan väljas eller uteslutas** (`uteslutKommuner`,
 `uteslutStadsdelar`), med en växel "Visa valda / Uteslut valda" per fält. Regeln står

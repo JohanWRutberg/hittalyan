@@ -1,5 +1,7 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { instagramTick } from "@/lib/instagram/posts";
+import { INSTAGRAM_FEED_TAG } from "@/lib/public-cache";
 
 export const dynamic = "force-dynamic";
 /** Publiceringen hos Instagram tar 10–30 sekunder. */
@@ -20,7 +22,10 @@ function authorized(req: NextRequest) {
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    return NextResponse.json({ ok: true, ...(await instagramTick()) });
+    const done = await instagramTick();
+    // Ett nytt inlägg ska synas på /instagram direkt.
+    revalidateTag(INSTAGRAM_FEED_TAG, { expire: 0 });
+    return NextResponse.json({ ok: true, ...done });
   } catch (err) {
     console.error("[instagram] automatisk publicering:", err);
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 500 });

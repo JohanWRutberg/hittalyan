@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getAreaCounts, getAreaMap } from "@/lib/areas";
 import { countActiveFilters, parseFilters, filtersToWhere, type SearchParams } from "@/lib/filters";
 import { getLocale, getTranslations } from "next-intl/server";
-import { dayAgo, formatDateTime, formatYearsShort, hoursAgo, queueTime } from "@/lib/format";
+import { dayAgo, formatDateTime, formatYearsShort, queueTime } from "@/lib/format";
 import { queueYears, withFreshQueueDates } from "@/lib/chance";
 import { HoveredListingProvider } from "@/components/hovered-listing";
 import type { Locale } from "@/i18n/config";
@@ -27,6 +27,7 @@ import { cookies } from "next/headers";
 import { hasSearch, parseSavedSearch, savedSearchCookie, searchQueryOf } from "@/lib/saved-search";
 import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import { pageParam, pageWindow } from "@/lib/pagination";
+import { getPublicListings } from "@/lib/public-cache";
 import { publicMetadata } from "@/lib/seo";
 
 /** Titel och beskrivning följer den kö som visas. Sökrobotar har ingen cookie och ser Stockholm. */
@@ -207,27 +208,8 @@ async function PublicListings({ sp, market }: { sp: SearchParams; market: Market
   const locale = (await getLocale()) as Locale;
   const info = marketInfo(market);
   const page = pageParam(sp.sida);
-  const delayCutoff = hoursAgo(PUBLIC_DELAY_HOURS);
-  const base = filtersToWhere(parseFilters({}), market);
-  const where = { AND: [base, { firstSeenAt: { lte: delayCutoff } }] };
-  const hiddenWhere = { AND: [base, { firstSeenAt: { gt: delayCutoff } }] };
-  const [total, listings, hiddenCount, lastRun, mapRows] = await Promise.all([
-    prisma.listing.count({ where }),
-    prisma.listing.findMany({ where, orderBy: [{ firstSeenAt: "desc" }, { id: "desc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
-    prisma.listing.count({ where: hiddenWhere }),
-    prisma.pollRun.findFirst({ where: { ok: true, market }, orderBy: { startedAt: "desc" } }),
-    prisma.listing.findMany({
-      where: { ...where, lat: { not: null }, lng: { not: null } },
-      orderBy: [{ firstSeenAt: "desc" }, { id: "desc" }],
-      take: 1500,
-      select: {
-        id: true, lat: true, lng: true, gatuadress: true, stadsdel: true, kommun: true,
-        antalRum: true, yta: true, hyra: true, vaning: true, url: true, nyproduktion: true, firstSeenAt: true,
-        kotidQ1: true, kotidQ3: true, kotidSnitt: true, sokande: true,
-      },
-    }),
-  ]);
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // Lika för alla utloggade, och därför sparat mellan hämtningarna (public-cache.ts).
+  const { total, hiddenCount, updatedAt, mapRows, pages, listings } = await getPublicListings(market, page, PAGE_SIZE);
   const cutoff = dayAgo();
   const delayLabel = PUBLIC_DELAY_HOURS === 24 ? t("public.delayLabel24") : t("public.delayLabelHours", { hours: PUBLIC_DELAY_HOURS });
   const mapPoints: MapPoint[] = mapRows.map((r) => ({
@@ -245,7 +227,7 @@ async function PublicListings({ sp, market }: { sp: SearchParams; market: Market
         <p className="mt-1 text-sm text-muted">
           {t("count", { count: total })}
           {hiddenCount > 0 && ` · ${t("public.hiddenCount", { count: hiddenCount, label: delayLabel })}`}
-          {lastRun?.finishedAt && ` · ${t("updatedAt", { time: formatDateTime(lastRun.finishedAt, locale) })}`}
+          {updatedAt && ` · ${t("updatedAt", { time: formatDateTime(updatedAt, locale) })}`}
         </p>
       </div>
 

@@ -1,8 +1,10 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { choose, publishPost, reroll, reviewPath, saveCaption, skipPost, tokenMatches } from "@/lib/instagram/posts";
+import { INSTAGRAM_FEED_TAG } from "@/lib/public-cache";
 
 /** Instagram tar högst 2 200 tecken i en inläggstext. */
 const MAX_CAPTION = 2200;
@@ -41,6 +43,7 @@ export async function publishAction(_prev: PublishState | undefined, form: FormD
       return { saved: true };
     }
     const done = await publishPost(post, caption);
+    updateTag(INSTAGRAM_FEED_TAG);
     return { permalink: done.permalink };
   } catch (err) {
     return { error: (err as Error).message };

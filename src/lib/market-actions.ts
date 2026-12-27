@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { MARKET_COOKIE, isMarket } from "@/lib/markets";
@@ -17,7 +16,7 @@ export async function setMarket(market: string) {
   if (session) {
     await prisma.user.update({ where: { id: session.user.id }, data: { market } }).catch(() => undefined);
   }
-  revalidatePath("/lagenheter", "layout");
-  revalidatePath("/konto");
-  revalidatePath("/bevakningar");
+  // Ingen revalidatePath: den hade tömt de sparade svaren för alla utloggade
+  // (public-cache.ts) varje gång någon byter kö. Cookien ovan gör redan att Next
+  // slänger webbläsarens sparade sidor, och sidorna själva är dynamiska.
 }

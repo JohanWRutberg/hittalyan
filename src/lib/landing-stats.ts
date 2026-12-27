@@ -1,8 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import type { Market } from "@/lib/markets";
-
-const FRESH_MS = 10 * 60_000;
+import { publicPeriod } from "@/lib/public-cache";
 
 /** Perioden är med som argument, alltså i nyckeln, och används inte i frågan. */
 const load = unstable_cache(
@@ -20,15 +19,16 @@ const load = unstable_cache(
     };
   },
   ["landing-stats"],
-  { revalidate: FRESH_MS / 1000 },
+  { revalidate: 3600 },
 );
 
 /**
- * Startsidans siffror, lika för alla och högst tio minuter gamla. De ändras bara när
- * pollningen gått, men räknades förut om vid varje besök.
+ * Startsidans siffror, lika för alla och högst en halvtimme gamla. De ändras bara när
+ * pollningen gått. Förut räknades de om var tionde minut, och eftersom Neon somnar
+ * först efter fem höll det databasen vaken halva tiden så länge någon besökte sidan.
  *
  * Tidsperioden ligger i nyckeln med flit: `revalidate` ensamt visar först det gamla
  * svaret och hämtar nytt i bakgrunden, så den första besökaren på morgonen hade sett
  * nattens "uppdaterat"-tid.
  */
-export const getLandingStats = () => load(Math.floor(Date.now() / FRESH_MS));
+export const getLandingStats = () => load(publicPeriod());

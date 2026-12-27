@@ -186,7 +186,15 @@ av dynamiska sidor helt, eftersom det inte finns något att förhämta.
 - `src/app/(app)/loading.tsx` är skelettet för alla inloggade sidor, och
   `lagenheter/loading.tsx` det egna för annonslistan. Byggstenarna finns i
   `components/skeleton.tsx`. **Lägg till ett skelett när du lägger till en tung sida.**
-- **Startsidans siffror sparas i tio minuter** (`src/lib/landing-stats.ts`). Tidsperioden
+- **Utloggade läser sparade svar** (`src/lib/public-cache.ts`): listan tills nästa hämtning
+  (30 minuter, HomeQ 60), en enskild annons i två timmar, `/instagram` tills ett inlägg
+  gått ut. Neon somnar först efter fem minuter utan frågor och räknar all vaken tid, så
+  varje sidvisning som frågar databasen kostar minst fem minuter av gratisnivåns 100
+  CU-timmar i månaden. **Inloggade läser alltid färskt.** Fördröjningen för utloggade
+  avgörs på annonssidan, ur `firstSeenAt`, och påverkas inte. Anropa inte
+  `revalidatePath("/lagenheter")` i onödan: det tömmer även de här svaren. Håll dem små,
+  Vercel räknar cachens skrivningar efter storlek (200 000 enheter om 8 kB i månaden).
+- **Startsidans siffror sparas i en halvtimme** (`src/lib/landing-stats.ts`). Tidsperioden
   ligger i nyckeln: `revalidate` ensamt visar först det gamla svaret, och morgonens första
   besökare hade sett nattens "uppdaterat"-tid.
 - **Annonskorten har `prefetch={false}`.** Next förhämtar varje länk som syns, och för en

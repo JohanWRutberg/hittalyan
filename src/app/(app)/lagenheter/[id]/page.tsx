@@ -14,6 +14,7 @@ import { needsLiveRefresh, queueYears, withFreshQueueDates } from "@/lib/chance"
 import { formatDate, formatKr, formatNumber, formatRum, formatVaning, formatYta, hoursAgo, isRecent } from "@/lib/format";
 import { listingPath, PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Locale } from "@/i18n/config";
+import { getPublicListing } from "@/lib/public-cache";
 import { publicMetadata } from "@/lib/seo";
 import { HoveredListingProvider } from "@/components/hovered-listing";
 import { ListingImages } from "@/components/listing-images";
@@ -44,8 +45,13 @@ function idOf(raw: string) {
   }
 }
 
-/** Samma rad i metadata och sida, hämtad en gång. */
-const getListing = cache((id: string) => prisma.listing.findUnique({ where: { id } }));
+/**
+ * Samma rad i metadata och sida, hämtad en gång. Inloggade får den alltid färsk ur
+ * databasen, utloggade ett sparat svar (public-cache.ts).
+ */
+const getListing = cache(async (id: string) =>
+  (await getSession()) ? prisma.listing.findUnique({ where: { id } }) : getPublicListing(id),
+);
 
 /** Får besökaren se annonsen? Utloggade bara när fördröjningen passerat. */
 function isLocked(listing: Listing, loggedIn: boolean) {

@@ -1,8 +1,8 @@
-import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { hoursAgo } from "@/lib/format";
 import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Market } from "@/lib/markets";
+import { sharedCache } from "@/lib/shared-cache";
 
 /**
  * Stadssidorna, `/hyresratter/<stad>`.
@@ -41,10 +41,11 @@ function median(values: number[]): number {
 /**
  * Allt en stadssida visar. **Alla ser samma sida**, även inloggade, och därför gäller
  * fördröjningen för utloggade här för alla: den som vill ha annonserna direkt går till
- * listan. Det är också det som gör att svaret kan sparas och delas i en timme, i
- * stället för att räknas om vid varje besök av en robot.
+ * listan. Det är också det som gör att svaret kan sparas och delas tills hämtningen förnyar
+ * det (cache-refresh.ts), i stället för att räknas om vid varje besök av en robot.
  */
-export const getCity = unstable_cache(
+export const getCity = sharedCache(
+  "city-v1",
   async (city: City) => {
     const where = {
       active: true,
@@ -87,6 +88,4 @@ export const getCity = unstable_cache(
       latest: latest.map(({ images, ...l }) => ({ ...l, image: images[0] ?? null })),
     };
   },
-  ["city"],
-  { revalidate: 3600 },
 );

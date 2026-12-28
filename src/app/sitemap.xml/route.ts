@@ -1,7 +1,6 @@
-import { prisma } from "@/lib/prisma";
 import { CITY_SLUGS, cityPath } from "@/lib/cities";
-import { hoursAgo } from "@/lib/format";
-import { listingPath, PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
+import { listingPath } from "@/lib/listing-page";
+import { getSitemapListings } from "@/lib/public-cache";
 
 /**
  * Sajtkartan för sökmotorer: de öppna sidorna och förmedlingarnas aktiva annonser.
@@ -19,11 +18,7 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 const PAGES = ["/", "/lagenheter", ...CITY_SLUGS.map(cityPath), "/om-oss", "/instagram", "/ansvarsfriskrivning"];
 
 export async function GET() {
-  const listings = await prisma.listing.findMany({
-    where: { active: true, market: { not: "homeq" }, firstSeenAt: { lte: hoursAgo(PUBLIC_DELAY_HOURS) } },
-    select: { id: true, firstSeenAt: true },
-    orderBy: { firstSeenAt: "desc" },
-  });
+  const listings = await getSitemapListings();
   const urls = [
     ...PAGES.map((p) => `<url><loc>${appUrl}${p}</loc></url>`),
     // listingPath() kodar id:t, så inget i adressen behöver kodas för XML.

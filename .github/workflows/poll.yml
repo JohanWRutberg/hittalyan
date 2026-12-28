@@ -161,6 +161,26 @@ jobs:
             -H "Authorization: Bearer $CRON_SECRET" \
             "$APP_URL/api/cron/instagram/publish"
 
+      # De sparade sidorna för utloggade förnyas medan databasen ändå är vaken, så att
+      # besökare och robotar inte väcker den (src/lib/cache-refresh.ts). Appen avgör om
+      # det är dags. Går det fel visas det gamla lite längre: inget att larma om.
+      - name: Förnya sidorna för utloggade
+        if: always() && steps.natt.outputs.paus != 'true'
+        continue-on-error: true
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          cache() {
+            curl --fail-with-body --silent --show-error --max-time 90 --location \
+              -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/cache?steg=$1"
+          }
+          cache tom
+          sleep 5
+          # Alltid: är allt redan sparat kostar det ingenting, och efter en deploy med
+          # ett ändrat svar finns inget sparat fast det inte är dags att tömma.
+          cache fyll
+
   # GitHub pausar schemalagda jobb i publika repon efter 60 dagar utan commits, och då
   # stannar pollningen tyst (det hände 28 nov 2026). Att slå på workflowet via API:t
   # nollställer räkningen, så jobbet gör det självt två gånger i månaden – två gånger

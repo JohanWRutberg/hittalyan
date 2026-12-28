@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import { getCurrentMarket } from "@/lib/market-context";
 import { auth } from "@/lib/auth";
 import { runPoll } from "@/lib/poll";
 import { hasPro } from "@/lib/plan";
+import { PUBLIC_TAG } from "@/lib/shared-cache";
 import { cancelAllSubscriptions, stripeConfigured } from "@/lib/stripe";
 import { proposeManual, replanToday, reviewPath } from "@/lib/instagram/posts";
 import { MARKET_LABEL } from "@/lib/instagram/schedule";
@@ -114,8 +115,9 @@ export async function updateQueueDate(_prev: ActionState, formData: FormData): P
   } else {
     await prisma.userQueue.deleteMany({ where: { userId: session.user.id, market } });
   }
+  // Inte /lagenheter: det hade tömt de sparade svaren för alla utloggade
+  // (public-cache.ts). Next slänger ändå webbläsarens sparade sidor.
   revalidatePath("/konto");
-  revalidatePath("/lagenheter");
   return { ok: true };
 }
 
@@ -125,7 +127,7 @@ export async function updateName(_prev: ActionState, formData: FormData): Promis
   const t = await getTranslations("errors");
   if (!name) return { error: t("nameMissing") };
   await prisma.user.update({ where: { id: session.user.id }, data: { name } });
-  revalidatePath("/lagenheter", "layout");
+  revalidatePath("/konto");
   return { ok: true };
 }
 
@@ -212,6 +214,7 @@ export async function adminRunPoll(): Promise<ActionState> {
     // Manuell körning: alla köer oavsett takt, och en stoppad avaktivering godkänns.
     const r = await runPoll({ force: true });
     revalidatePath("/lagenheter", "layout");
+    updateTag(PUBLIC_TAG);
     const t = await getTranslations("admin");
     return { ok: true, summary: t("summary", { total: r.total, new: r.newCount, notified: r.notified, failed: r.notifyFailed }) };
   } catch (e) {

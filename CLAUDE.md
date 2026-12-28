@@ -186,17 +186,28 @@ av dynamiska sidor helt, eftersom det inte finns något att förhämta.
 - `src/app/(app)/loading.tsx` är skelettet för alla inloggade sidor, och
   `lagenheter/loading.tsx` det egna för annonslistan. Byggstenarna finns i
   `components/skeleton.tsx`. **Lägg till ett skelett när du lägger till en tung sida.**
-- **Utloggade läser sparade svar** (`src/lib/public-cache.ts`): listan tills nästa hämtning
-  (30 minuter, HomeQ 60), en enskild annons i två timmar, `/instagram` tills ett inlägg
-  gått ut. Neon somnar först efter fem minuter utan frågor och räknar all vaken tid, så
-  varje sidvisning som frågar databasen kostar minst fem minuter av gratisnivåns 100
-  CU-timmar i månaden. **Inloggade läser alltid färskt.** Fördröjningen för utloggade
-  avgörs på annonssidan, ur `firstSeenAt`, och påverkas inte. Anropa inte
-  `revalidatePath("/lagenheter")` i onödan: det tömmer även de här svaren. Håll dem små,
-  Vercel räknar cachens skrivningar efter storlek (200 000 enheter om 8 kB i månaden).
-- **Startsidans siffror sparas i en halvtimme** (`src/lib/landing-stats.ts`). Tidsperioden
-  ligger i nyckeln: `revalidate` ensamt visar först det gamla svaret, och morgonens första
-  besökare hade sett nattens "uppdaterat"-tid.
+- **Utloggade besök ska aldrig väcka databasen** (`src/lib/public-cache.ts`). Neon somnar
+  först efter fem minuter utan frågor och räknar all vaken tid, så ett enda besök kostar
+  fem minuter av gratisnivåns 100 CU-timmar i månaden (drygt 13 vakna timmar per dygn, varav
+  hämtningen tar fyra). Därför:
+  - Varje förmedling har **ett** sparat svar med alla aktiva annonser, packat med gzip.
+    Listan, annonssidorna och sajtkartan läser ur det. Spara inte per annons eller per
+    sida: så var det ett dygn i december 2026, och en robot som gick igenom sajtkartan höll
+    databasen vaken ändå.
+  - Svaren, startsidans siffror, stadssidorna och `/instagram` har taggen `PUBLIC_TAG`.
+    Sista steget i `poll.yml` tömmer den och fyller på nytt (`/api/cron/cache`,
+    `src/lib/cache-refresh.ts`), medan databasen ändå är vaken. Högst en gång i timmen, för
+    Neons datatrafik. Nya öppna sidor ska göra likadant och läggas till i
+    `warmPublicCache()`.
+  - Använd `sharedCache()` (`src/lib/shared-cache.ts`), inte `unstable_cache` direkt: Next
+    gör nyckeln av funktionens kod, som skiljer sig mellan sidornas paket, och då hittar
+    sidorna inte det som fyllts på. Byt version i namnet när svaret får nytt innehåll.
+    Prova med ett produktionsbygge och databasen avstängd.
+  - HomeQ är för stort för ett samlat svar och sparas sida för sida i en timme. Dit når bara
+    den som själv valt kön.
+  - **Inloggade läser alltid färskt.** Fördröjningen för utloggade räknas när sidan visas,
+    ur `firstSeenAt`, inte när svaret sparas.
+  - Anropa inte `revalidatePath("/lagenheter")` i onödan: det tömmer även de här svaren.
 - **Annonskorten har `prefetch={false}`.** Next förhämtar varje länk som syns, och för en
   sida med `loading.tsx` är det ett riktigt serveranrop. En visning av listan gav 64
   anrop bara för korten, och Vercels gratisnivå har fyra timmars CPU-tid per 30 dagar. Menyn
@@ -811,7 +822,7 @@ Koden ligger i `src/lib/instagram/`.
 - **Stadssidorna `/hyresratter/<stad>`** (`src/lib/cities.ts`) finns för att listan väljer kö
   med en cookie: en robot ser bara Stockholm. De visar kommunens annonser från alla källor,
   medianhyra per storlek och områden. Alla ser samma sida, så fördröjningen för utloggade
-  gäller även inloggade där, och svaret sparas i en timme (`unstable_cache`). Håll dem
+  gäller även inloggade där, och svaret sparas tills hämtningen förnyar det. Håll dem
   lätta: ingen karta, inga listkort, ingen förhämtning.
 - **Borttagna och låsta annonser har `noindex`.** Lås aldrig upp uppgifter i metadata som
   utloggade inte får se på sidan.

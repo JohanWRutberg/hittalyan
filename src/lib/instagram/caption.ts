@@ -13,7 +13,9 @@ const tag = (s: string) => `#${s.toLocaleLowerCase("sv").replace(/[^\p{L}\p{N}]/
 /** Var lägenheten ligger, utan att säga samma sak två gånger. */
 export function placeOf(l: Pick<Listing, "stadsdel" | "kommun">): string {
   const district = l.stadsdel.trim();
-  if (!district || district.toLocaleLowerCase("sv") === l.kommun.toLocaleLowerCase("sv")) return l.kommun;
+  const same = district.toLocaleLowerCase("sv");
+  // HomeQ skriver "Stockholm" som ort i hela länet: "Stockholm, Tyresö" säger inget.
+  if (!district || same === l.kommun.toLocaleLowerCase("sv") || same === "stockholm") return l.kommun;
   return `${district}, ${l.kommun}`;
 }
 

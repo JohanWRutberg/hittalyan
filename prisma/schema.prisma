@@ -340,8 +340,8 @@ model InstagramPost {
   /// Alternativen ägaren får välja mellan, bäst först. Väljer hen inget
   /// publiceras det första. `listingId` är alltid ett av dem.
   options     String[]  @default([])
-  /// Alternativ som visats här men bytts ut med "Föreslå nya". De föreslås
-  /// aldrig igen, varken i det här inlägget eller i något annat.
+  /// Alternativ som visats här men bytts ut med "Föreslå nya". De kommer
+  /// sist bland förslagen därefter, i alla inlägg.
   seen        String[]  @default([])
   /// Kön inlägget hör till: stockholm | vast | syd | uppsala | homeq. Styr
   /// schemat och bannern på första bilden.

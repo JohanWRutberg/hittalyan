@@ -24,13 +24,14 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/instagram/bi
   const index = Number.parseInt(n, 10);
   const post = await prisma.instagramPost.findUnique({
     where: { id },
-    select: { images: true, status: true, listingId: true, market: true },
+    select: { images: true, status: true, listingId: true },
   });
   const wanted = req.nextUrl.searchParams.get("l");
   const current = post && !["rejected", "expired"].includes(post.status) && (wanted === null || wanted === post.listingId);
   const source = current ? post.images[index] : undefined;
   if (!source || !/^\d+(\.jpg)?$/.test(n)) return new Response("Finns inte", { status: 404 });
-  const market = post?.market as Market | null;
+  // Kön lägenheten kommer från, inte platsens: Stockholmsinläggen kan visa HomeQ.
+  const market = post?.listingId.split(":")[0] as Market | undefined;
   // Banderollen bara när adressen ber om den (`&b=<version>`): första fotot
   // visas en gång till utan, som inläggets andra bild.
   const withBanner = index === 0 && req.nextUrl.searchParams.has("b");

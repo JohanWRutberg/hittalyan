@@ -286,6 +286,7 @@ export function areaOf(l: {
 
 /** Alla kommuner som kan ge inlägg – för databasfrågan, innan reglerna prövas. */
 export const ALLOWED_KOMMUNER = Object.keys(RULES);
+export const STOCKHOLM_KOMMUNER = ALLOWED_KOMMUNER.filter((k) => RULES[k].region === "stockholm");
 
 /**
  * Hur centralt en lägenhet ligger, från 0 (innerstaden) och utåt. Förslagen
@@ -312,6 +313,12 @@ export const OUTSIDE_TIER = TIER_COUNT - 1;
  */
 const STOCKHOLM_CITY = { lat: 59.3326, lng: 18.0649 };
 const STOCKHOLM_FAR_KM = 25;
+/**
+ * Nivån efter avståndet, i kilometer: index är nivån. HomeQ skriver sällan stadsdel,
+ * så "Stockholm" kan vara både Vasastan och Hässelby. Gäller bara uppåt: en
+ * stadsdel som står i listan nedan får aldrig sämre nivå av sitt avstånd.
+ */
+const STOCKHOLM_TIER_KM = [4, 7, 11, 17, STOCKHOLM_FAR_KM];
 
 interface TierRule {
   /** Nivå för stadsdelar som inte står i `districts`, och för hela kommunen. */
@@ -420,18 +427,16 @@ const TIERS_BY_NORM = new Map(Object.entries(TIERS).map(([k, v]) => [norm(k), v]
 export function tierOf(l: { kommun: string; stadsdel: string; lat?: number | null; lng?: number | null }): number {
   const rule = TIERS_BY_NORM.get(norm(l.kommun).replace(/ (kommun|stad)$/, ""));
   if (!rule) return OUTSIDE_TIER;
-  if (
-    ruleFor(l.kommun)?.region === "stockholm" &&
-    l.lat != null &&
-    l.lng != null &&
-    metersBetween(STOCKHOLM_CITY.lat, STOCKHOLM_CITY.lng, l.lat, l.lng) > STOCKHOLM_FAR_KM * 1000
-  ) {
-    return OUTSIDE_TIER;
+  let byDistance = OUTSIDE_TIER;
+  if (ruleFor(l.kommun)?.region === "stockholm" && l.lat != null && l.lng != null) {
+    const km = metersBetween(STOCKHOLM_CITY.lat, STOCKHOLM_CITY.lng, l.lat, l.lng) / 1000;
+    byDistance = STOCKHOLM_TIER_KM.findIndex((max) => km <= max);
+    if (byDistance < 0) return OUTSIDE_TIER;
   }
   const district = norm(l.stadsdel ?? "");
   if (district && rule.districts) {
     const hit = rule.districts.findIndex((names) => names.some((n) => startsWithName(district, n)));
-    if (hit >= 0) return hit;
+    if (hit >= 0) return Math.min(hit, byDistance);
   }
-  return rule.base;
+  return Math.min(rule.base, byDistance);
 }

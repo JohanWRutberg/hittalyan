@@ -6,6 +6,7 @@ import { listingPath } from "@/lib/listing-page";
 import type { Market } from "@/lib/markets";
 import { headlineOf } from "@/lib/instagram/caption";
 import { slidePaths, tokenMatches } from "@/lib/instagram/posts";
+import { alreadyPublished } from "@/lib/instagram/repeats";
 import { MARKET_LABEL, slotWhen } from "@/lib/instagram/schedule";
 import { ChooseButton, PublishForm, RerollButton } from "@/components/instagram-review";
 
@@ -42,7 +43,14 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
   const rows = await prisma.listing.findMany({ where: { id: { in: ids } } });
   const byId = new Map(rows.map((l) => [l.id, l]));
   const listing = byId.get(post.listingId);
-  const options = post.options.map((oid) => byId.get(oid)).filter((l) => l != null);
+  // Förslagen sparas när de tas fram, men något likadant kan ha lagts ut sedan
+  // dess. Därför prövas de igen varje gång sidan öppnas. Den valda står kvar, med
+  // en varning, så att det syns vad som hänt.
+  const repeats = open ? await alreadyPublished(rows, post.id) : new Set<string>();
+  const options = post.options
+    .map((oid) => byId.get(oid))
+    .filter((l) => l != null)
+    .filter((l) => l.id === post.listingId || !repeats.has(l.id));
   const slides = slidePaths(post);
   const label = MARKET_LABEL[post.market as Market] ?? post.market ?? "";
   // En hållen plats (`manual` med `slotAt`) har bara områden som nyligen visats
@@ -72,6 +80,11 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
           </a>
         )}
         {!listing?.active && <p className="text-sm text-warn">Annonsen är inte längre aktiv hos förmedlingen.</p>}
+        {repeats.has(post.listingId) && (
+          <p className="text-sm text-warn">
+            Samma lägenhet är redan utlagd på Instagram och publiceras inte igen. Välj en annan nedan eller tryck Föreslå nya.
+          </p>
+        )}
         {autoNote && <p className="text-sm text-muted">{autoNote}</p>}
       </header>
 
@@ -100,7 +113,7 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
                       {i + 1}. {headlineOf(l)}
                     </p>
                     <p className="text-muted">
-                      {[l.stadsdel || l.kommun, l.yta != null ? `${l.yta} m²` : null, `${formatKr(l.hyra)}/mån`, `${l.images.length} bilder`]
+                      {[l.market === "homeq" ? "HomeQ" : null, l.gatuadress, l.yta != null ? `${l.yta} m²` : null, `${formatKr(l.hyra)}/mån`, `${l.images.length} bilder`]
                         .filter(Boolean)
                         .join(" · ")}
                       {l.balkong ? " · balkong" : ""}

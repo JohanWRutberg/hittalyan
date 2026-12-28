@@ -730,7 +730,10 @@ Koden ligger i `src/lib/instagram/`.
   (Vasastaden, Östermalm, Södermalm, Kungsholmen, Gamla stan …) och utåt (Essingeöarna,
   Hammarbyhöjden, Johanneshov; sedan Bromma och söderort; sedan kranskommunerna). Samma
   sak i Göteborg, Uppsala och Malmö. I Stockholms län är allt mer än 25 km från city
-  (`STOCKHOLM_FAR_KM`: Södertälje, Märsta, Stavsnäs) sista nivån, oavsett kommun: en
+  (`STOCKHOLM_FAR_KM`: Södertälje, Märsta, Stavsnäs) **helt borta**, och nivån höjs efter
+  avståndet (`STOCKHOLM_TIER_KM`), eftersom HomeQ sällan skriver stadsdel. **Stockholmsinläggen
+  tar även HomeQ:s lägenheter i länet**: nära stan har förmedlingen bara en handfull områden
+  med bilder, HomeQ över hundra hus. Banderollen följer lägenhetens kö, inte platsens. En
   innerstadslägenhet med fyra bilder visas före en förortslägenhet med nio. Inom en
   nivå avgör bilder, balkong och storlek (`scoreOf()`), och "Föreslå nya" slumpar inom
   nivån i stället.
@@ -741,12 +744,12 @@ Koden ligger i `src/lib/instagram/`.
   och minst två dagar kvar att söka – på nivå 0–2 räcker det att sista dagen är i morgon,
   eftersom annonserna där ofta ligger ute bara tre till fem dagar. **En annons publiceras aldrig två gånger**: den
   föreslås inte igen, och `publishPost()` vägrar om den, eller en annan lägenhet i samma
-  hus, redan är publicerad. **Den föreslås inte heller två gånger**, vald eller inte: det
-  som bytts ut med "Föreslå nya" sparas i `InstagramPost.seen`, och likadana lägenheter
-  (samma hus och rum) räknas som samma. **Samma foton inom 30 dagar räknas också som
+  hus, redan är publicerad. **Det som redan föreslagits kommer sist** (`Candidate.seen`,
+  `InstagramPost.seen`; samma hus och rum räknas som samma), men stryks inte: med ett förbud
+  28 dec 2026 tog förslagen slut efter några tryck på "Föreslå nya". **Samma foton inom 30 dagar räknas också som
   samma lägenhet** (`alreadyPublished()` i `repeats.ts`): nybyggen läggs ut på flera adresser
   med samma foton, uppladdade på nytt för varje annons. Fotonas innehåll jämförs därför, inte
-  adressen, både när förslag tas fram, väljs och publiceras. Fingeravtrycken sparas i
+  adressen, både när förslag tas fram, när granskningssidan öppnas, vid val och vid publicering. Fingeravtrycken sparas i
   `InstagramPost.photoKeys`, eftersom fotona försvinner med annonsen. Samma hus
   visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
   adress. Alternativ i ett inlägg som väntar är upptagna.
@@ -756,7 +759,7 @@ Koden ligger i `src/lib/instagram/`.
   kom tillbaka som förslag 1 tre dagar efter att Väsjön publicerats. Ett alternativ
   som inte valdes vilar i `PROPOSAL_REST_DAYS` (3) dagar, annars toppar samma
   lägenhet varje morgon. **Läget går före vilan** (`ranked()`): först det som ligger nära
-  och är fritt, sedan nära men vilande, sist det som ligger långt ut. Det var tvärtom till
+  och är fritt, sedan nära men vilande, sedan redan föreslaget, sist det som ligger långt ut. Det var tvärtom till
   28 dec 2026, och då blev det Södertälje och Sigtuna varje dag. "Föreslå nya" lägger de
   nuvarande områdena sist bland de nära, men utesluter dem inte. Ett område
   står högst en gång per dag och kö, både inom ett inlägg och mellan dagens

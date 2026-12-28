@@ -261,7 +261,8 @@ async function claimPlanMail(now: Date): Promise<boolean> {
 function optionHtml(c: Candidate, n: number, held: boolean) {
   const l = c.listing;
   const facts = [
-    l.stadsdel || l.kommun,
+    l.market === "homeq" ? "HomeQ" : null,
+    l.gatuadress,
     l.antalRum != null ? `${l.antalRum} rum` : null,
     l.yta != null ? `${l.yta} m²` : null,
     l.hyra != null ? `${formatKr(l.hyra)}/mån` : null,
@@ -523,7 +524,7 @@ export async function reroll(post: InstagramPost): Promise<InstagramPost | null>
   const market = (post.market ?? post.listingId.split(":")[0]) as Market;
   const current = await prisma.listing.findMany({
     where: { id: { in: [post.listingId, ...post.options] } },
-    select: { id: true, kommun: true, gatuadress: true, stadsdel: true },
+    select: { id: true, kommun: true, gatuadress: true, stadsdel: true, lat: true, lng: true },
   });
   const skipIds = new Set(current.map((l) => l.id));
   const skipHouses = new Set(current.map(addressKey));

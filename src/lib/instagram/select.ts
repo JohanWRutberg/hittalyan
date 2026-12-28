@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DAY_MS } from "@/lib/format";
 import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Market } from "@/lib/markets";
-import { ALLOWED_KOMMUNER, OUTSIDE_TIER, areaOf, tierOf, type Region } from "./areas";
+import { ALLOWED_KOMMUNER, OUTSIDE_TIER, STOCKHOLM_KOMMUNER, areaOf, tierOf, type Region } from "./areas";
 
 /**
  * Instagram tar högst tio bilder i en karusell. Två av dem är våra: första fotot
@@ -30,6 +30,10 @@ const MIN_DAYS_LEFT = 2;
 const SHORT_NOTICE_TIER = 2;
 /** Äldre annonser än så är oftast redan bortvalda av alla som letar. */
 const MAX_AGE_DAYS = 14;
+/** HomeQ har ingen sista dag, och annonserna där ligger ute tills de är uthyrda. */
+const MAX_AGE_DAYS_HOMEQ = 30;
+/** Så långt bak räknas ett förslag som redan visat. */
+const SHOWN_DAYS = 60;
 /**
  * Ett område som publicerats vilar så här länge. Förmedlingarna lägger ut ett
  * nybygge som många annonser på olika adresser, så att bara stoppa samma hus
@@ -66,12 +70,28 @@ export interface Candidate {
    * först när bara vilande områden finns kvar. 0 för det som inte vilar.
    */
   shownAt: number;
+  /**
+   * Har redan stått som förslag i något inlägg, eller en likadan i samma hus.
+   * Kommer efter allt som inte visats, men stryks inte: med ett förbud tog
+   * förslagen slut efter några tryck på "Föreslå nya", och det sista som var kvar
+   * i Södertälje hade gått ut av sig självt.
+   */
+  seen: boolean;
 }
 
-/** Området: kommun och stadsdel. "Väsjön, Sollentuna", "Stavsnäs, Värmdö", "Lund". */
-export const areaKey = (l: { kommun: string; stadsdel: string }) => {
+/**
+ * Området: kommun och stadsdel. "Väsjön, Sollentuna", "Stavsnäs, Värmdö", "Lund".
+ * HomeQ skriver ofta ingen stadsdel, eller "Stockholm" för hela länet. Då delas
+ * kommunen i rutor på drygt en kilometer – annars hade hela Stockholm räknats som
+ * ett enda område, och vilat efter varje inlägg.
+ */
+export const areaKey = (l: { kommun: string; stadsdel: string; lat: number | null; lng: number | null }) => {
   const norm = (s: string) => s.toLocaleLowerCase("sv").replace(/\s+/g, " ").trim();
-  return `${norm(l.kommun)}|${norm(l.stadsdel || l.kommun)}`;
+  const kommun = norm(l.kommun);
+  const district = norm(l.stadsdel);
+  const vague = !district || district === kommun || district === "stockholm";
+  if (vague && l.lat != null && l.lng != null) return `${kommun}|${Math.round(l.lat * 80)},${Math.round(l.lng * 40)}`;
+  return `${kommun}|${vague ? kommun : district}`;
 };
 
 /**
@@ -95,7 +115,10 @@ function scoreOf(l: Listing, now: number): number {
 }
 
 export interface CandidateOptions {
-  /** Bara annonser i den här kön. */
+  /**
+   * Bara annonser i den här kön. Stockholm tar även med HomeQ:s i länet: nära
+   * stan har förmedlingen ofta bara en handfull med bilder.
+   */
   market?: Market;
   /** Alla dörrar, inte bara den bästa per hus. */
   allDoors?: boolean;
@@ -133,9 +156,10 @@ const UPCOMING = ["pending", "publishing"];
  *   visats – förmedlingarna lägger ofta ut tio likadana lägenheter i samma hus.
  * - Inte heller en annons eller ett hus som redan är alternativ i ett annat
  *   inlägg som väntar, så att två platser samma dag aldrig visar samma sak.
- * - **Aldrig en annons som redan föreslagits**, i något inlägg, vald eller inte
- *   (`options` och `seen`). Inte heller en likadan i samma hus: tio treor med
- *   samma foton ser ut som samma annons.
+ * - I Stockholms län inget som ligger långt ut (`OUTSIDE_TIER`), utom när någon
+ *   föreslår en bestämd annons.
+ * - Det som redan föreslagits, eller en likadan i samma hus, märks ut (`seen`) och
+ *   kommer sist.
  * - Vilan märks ut (`rest`): ett område som publicerats senaste
  *   `AREA_REST_DAYS` dagarna eller står på tur, och alternativ som föreslogs
  *   senaste `PROPOSAL_REST_DAYS` dagarna utan att väljas.
@@ -152,7 +176,6 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     prisma.listing.findMany({
       where: {
         active: true,
-        ...(market ? { market } : {}),
         kommun: { in: ALLOWED_KOMMUNER },
         ungdom: false,
         student: false,
@@ -160,8 +183,21 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
         korttid: false,
         hyra: { not: null },
         antalRum: { gte: 1 },
-        firstSeenAt: { lte: new Date(t - PUBLIC_DELAY_HOURS * 3_600_000), gte: new Date(t - MAX_AGE_DAYS * DAY_MS) },
-        OR: [{ annonseradTill: null }, { annonseradTill: { gt: now } }],
+        firstSeenAt: { lte: new Date(t - PUBLIC_DELAY_HOURS * 3_600_000) },
+        AND: [
+          { OR: [{ annonseradTill: null }, { annonseradTill: { gt: now } }] },
+          {
+            OR: [
+              { market: "homeq", firstSeenAt: { gte: new Date(t - MAX_AGE_DAYS_HOMEQ * DAY_MS) } },
+              { market: { not: "homeq" }, firstSeenAt: { gte: new Date(t - MAX_AGE_DAYS * DAY_MS) } },
+            ],
+          },
+          !market
+            ? {}
+            : market === "stockholm"
+              ? { OR: [{ market }, { market: "homeq", kommun: { in: STOCKHOLM_KOMMUNER } }] }
+              : { market },
+        ],
       },
     }),
     prisma.instagramPost.findMany({ where: { status: "published" }, select: { listingId: true } }),
@@ -183,11 +219,10 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
       select: { listingId: true, options: true, status: true, createdAt: true, publishedAt: true, slotAt: true },
     }),
     // Också inläggen i `ignorePostId`: det är just deras förslag som ska bytas ut.
-    // Äldre inlägg än så kan bara ha visat annonser som ändå är för gamla.
     includeOpen
       ? Promise.resolve([])
       : prisma.instagramPost.findMany({
-          where: { createdAt: { gte: new Date(t - 2 * MAX_AGE_DAYS * DAY_MS) } },
+          where: { createdAt: { gte: new Date(t - SHOWN_DAYS * DAY_MS) } },
           select: { listingId: true, options: true, seen: true },
         }),
   ]);
@@ -199,7 +234,7 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
   const shownIds = new Set(shown.flatMap((p) => [p.listingId, ...p.options, ...p.seen]));
   const known = await prisma.listing.findMany({
     where: { id: { in: [...new Set([...usedIds, ...resting.map((p) => p.listingId), ...proposed, ...shownIds])] } },
-    select: { id: true, kommun: true, gatuadress: true, stadsdel: true, antalRum: true },
+    select: { id: true, kommun: true, gatuadress: true, stadsdel: true, antalRum: true, lat: true, lng: true },
   });
   const byId = new Map(known.map((l) => [l.id, l]));
   const pick = (ids: Iterable<string>) => [...ids].flatMap((id) => byId.get(id) ?? []);
@@ -218,7 +253,6 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
   const shownTwins = new Set(pick(shownIds).map(twinKey));
   const best = new Map<string, Candidate>();
   for (const listing of rows) {
-    if (shownIds.has(listing.id) || shownTwins.has(twinKey(listing))) continue;
     if (usedIds.has(listing.id) || listing.images.length < MIN_PHOTOS_CENTRAL) continue;
     const tier = tierOf(listing);
     if (listing.images.length < minPhotos(tier)) continue;
@@ -228,11 +262,14 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     if (usedAddresses.has(key)) continue;
     const region = areaOf(listing);
     if (!region) continue;
+    if (region === "stockholm" && tier >= OUTSIDE_TIER && !includeOpen) continue;
+    const shownBefore = shownIds.has(listing.id) || shownTwins.has(twinKey(listing));
     const shownAt = restingAreas.get(areaKey(listing)) ?? 0;
     const rest = shownAt ? 2 : proposedHouses.has(key) ? 1 : 0;
-    const candidate = { listing, region, score: scoreOf(listing, t), tier, rest, shownAt };
+    const candidate = { listing, region, score: scoreOf(listing, t), tier, rest, shownAt, seen: shownBefore };
     const seen = best.get(allDoors ? listing.id : key);
-    if (!seen || candidate.score > seen.score) best.set(allDoors ? listing.id : key, candidate);
+    const better = seen && (candidate.seen === seen.seen ? candidate.score > seen.score : !candidate.seen);
+    if (!seen || better) best.set(allDoors ? listing.id : key, candidate);
   }
   return ranked([...best.values()]);
 }
@@ -243,7 +280,8 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
  * 1. Nära (nivå 0–4) och inte nyligen publicerat, mest centrala först. Inom en
  *    nivå det som inte föreslagits nyligen, sedan de bästa.
  * 2. Nära men i ett område som vilar, längst sedan visat först.
- * 3. Långt ut (`OUTSIDE_TIER`), i samma ordning.
+ * 3. Det som redan visats som förslag (`seen`), i samma ordning.
+ * 4. Långt ut (`OUTSIDE_TIER`), i samma ordning. Stockholms län har inget sådant.
  *
  * Läget går alltså före vilan. Förut var det tvärtom, och då kom Södertälje och
  * Sigtuna före Täby och Barkarby så fort de senare visats eller bara föreslagits.
@@ -264,6 +302,7 @@ export function ranked(
   return [...list].sort(
     (a, b) =>
       far(a) - far(b) ||
+      Number(a.seen) - Number(b.seen) ||
       late(a) - late(b) ||
       resting(a) - resting(b) ||
       a.shownAt - b.shownAt ||

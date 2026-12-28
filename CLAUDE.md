@@ -743,7 +743,11 @@ Koden ligger i `src/lib/instagram/`.
   föreslås inte igen, och `publishPost()` vägrar om den, eller en annan lägenhet i samma
   hus, redan är publicerad. **Den föreslås inte heller två gånger**, vald eller inte: det
   som bytts ut med "Föreslå nya" sparas i `InstagramPost.seen`, och likadana lägenheter
-  (samma hus och rum) räknas som samma. Samma hus
+  (samma hus och rum) räknas som samma. **Samma foton inom 30 dagar räknas också som
+  samma lägenhet** (`alreadyPublished()` i `repeats.ts`): nybyggen läggs ut på flera adresser
+  med samma foton, uppladdade på nytt för varje annons. Fotonas innehåll jämförs därför, inte
+  adressen, både när förslag tas fram, väljs och publiceras. Fingeravtrycken sparas i
+  `InstagramPost.photoKeys`, eftersom fotona försvinner med annonsen. Samma hus
   visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
   adress. Alternativ i ett inlägg som väntar är upptagna.
 - **Spridning** (`rest` och `spread()` i `select.ts`). Ett område (kommun +

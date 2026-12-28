@@ -357,6 +357,9 @@ model InstagramPost {
   /// Bildadresserna hos förmedlingen, i den ordning de visas. Slutbilden läggs
   /// till efter dem och står inte här.
   images      String[]
+  /// Fingeravtryck av fotona i ett publicerat inlägg, så att samma foton
+  /// inte läggs ut igen under en annan annons (`repeats.ts`).
+  photoKeys   String[]  @default([])
   /// Hemlig nyckel i godkännandelänken. Länken fungerar utan inloggning.
   token       String
   /// Publiceras bara när någon klickar, aldrig av sig självt. Satt för förslag

@@ -20,9 +20,11 @@ export function largerImage(url: string): string {
   return url;
 }
 
+export const IMAGE_HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; HittaLyan/1.0; +https://www.hittalyan.se)" };
+
 export async function fetchImage(url: string): Promise<Buffer> {
   const res = await fetch(largerImage(url), {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; HittaLyan/1.0; +https://www.hittalyan.se)" },
+    headers: IMAGE_HEADERS,
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`Bilden svarade ${res.status}: ${url}`);

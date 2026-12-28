@@ -8,6 +8,7 @@ import { captionOf, headlineOf } from "./caption";
 import { findPublished, publishCarousel, recentMedia } from "./graph";
 import { BANNER_VERSION } from "./banners.generated";
 import { areaOf, type Region } from "./areas";
+import { alreadyPublished } from "./repeats";
 import { MAX_PHOTOS, addressKey, areaKey, candidates, ranked, spread, type Candidate } from "./select";
 import {
   LATE_CREATE_MS,
@@ -136,7 +137,7 @@ export async function planToday(now = new Date()) {
   for (const market of MARKETS) {
     const mine = missing.filter((s) => s.market === market);
     if (mine.length === 0) continue;
-    const allotted = allot(await candidates(now, { market }), mine.length);
+    const allotted = await allot(await candidates(now, { market }), mine.length, now);
     for (const [i, slot] of mine.entries()) {
       const { options, hold } = allotted[i];
       if (options.length === 0) {
@@ -175,7 +176,28 @@ export async function planToday(now = new Date()) {
  * fritt område får det som vilar, längst sedan visat först – men aldrig ett
  * område som redan står på en av dagens andra platser – och hålls (`hold`).
  */
-function allot(list: Candidate[], slots: number): { options: Candidate[]; hold: boolean }[] {
+async function allot(list: Candidate[], slots: number, now: Date): Promise<{ options: Candidate[]; hold: boolean }[]> {
+  return withoutRepeats(list, (l) => allotOnce(l, slots), (r) => r.flatMap((s) => s.options), now);
+}
+
+/**
+ * Fördelar listan och byter ut det som redan lagts ut, tills inget sådant är med.
+ * Bara de som faktiskt valts prövas, inte hela listan: fotona måste hämtas.
+ */
+async function withoutRepeats<T>(list: Candidate[], pick: (l: Candidate[]) => T, chosen: (r: T) => Candidate[], now = new Date()): Promise<T> {
+  let left = list;
+  const checked = new Set<string>();
+  for (;;) {
+    const result = pick(left);
+    const fresh = chosen(result).filter((c) => !checked.has(c.listing.id));
+    const repeats = await alreadyPublished(fresh.map((c) => c.listing), undefined, now);
+    if (repeats.size === 0) return result;
+    for (const c of fresh) checked.add(c.listing.id);
+    left = left.filter((c) => !repeats.has(c.listing.id));
+  }
+}
+
+function allotOnce(list: Candidate[], slots: number): { options: Candidate[]; hold: boolean }[] {
   const free = spread(list, slots, OPTIONS_PER_POST);
   const used = new Set(free.flat());
   const holdIdx = free.flatMap((o, i) => (o.length === 0 ? [i] : []));
@@ -207,7 +229,7 @@ export async function replanToday(now = new Date()) {
   for (const market of MARKETS) {
     const mine = posts.filter((p) => p.market === market);
     if (mine.length === 0) continue;
-    const allotted = allot(await candidates(now, { market, ignorePostId: mine.map((p) => p.id) }), mine.length);
+    const allotted = await allot(await candidates(now, { market, ignorePostId: mine.map((p) => p.id) }), mine.length, now);
     for (const [i, post] of mine.entries()) {
       const { options, hold } = allotted[i];
       if (options.length === 0) continue;
@@ -462,34 +484,12 @@ async function recoverFailed(now: Date) {
  * det första alternativet som går. Ger `null` om inget gör det.
  */
 async function withPublishableChoice(post: InstagramPost): Promise<InstagramPost | null> {
-  const [listings, published] = await Promise.all([
-    prisma.listing.findMany({ where: { id: { in: [post.listingId, ...post.options] }, active: true } }),
-    publishedIds([post.listingId, ...post.options], post.id),
-  ]);
+  const listings = await prisma.listing.findMany({ where: { id: { in: [post.listingId, ...post.options] }, active: true } });
+  const published = await alreadyPublished(listings, post.id);
   const ok = new Map(listings.filter((l) => !published.has(l.id)).map((l) => [l.id, l]));
   if (ok.has(post.listingId)) return post;
   const next = post.options.map((id) => ok.get(id)).find(Boolean);
   return next ? choose(post, next.id) : null;
-}
-
-/**
- * Vilka av annonserna som redan publicerats, i något annat inlägg än `except`.
- * Räknar även huset: samma lägenhet kan komma tillbaka som en ny annons med ett
- * nytt id, och två dörrar i samma hus har oftast samma foton.
- */
-async function publishedIds(ids: string[], except: string): Promise<Set<string>> {
-  const posts = await prisma.instagramPost.findMany({
-    where: { status: { in: ["published", "publishing"] }, id: { not: except } },
-    select: { listingId: true },
-  });
-  const out = new Set(posts.map((p) => p.listingId));
-  const listings = await prisma.listing.findMany({
-    where: { id: { in: [...out, ...ids] } },
-    select: { id: true, kommun: true, gatuadress: true },
-  });
-  const houses = new Set(listings.filter((l) => out.has(l.id)).map(addressKey));
-  const taken = new Set(listings.filter((l) => houses.has(addressKey(l))).map((l) => l.id));
-  return new Set(ids.filter((id) => out.has(id) || taken.has(id)));
 }
 
 // ---------------------------------------------------------------------------
@@ -502,11 +502,8 @@ async function publishedIds(ids: string[], except: string): Promise<Set<string>>
  */
 export async function choose(post: InstagramPost, listingId: string): Promise<InstagramPost | null> {
   if (!post.options.includes(listingId) && listingId !== post.listingId) return null;
-  const [listing, published] = await Promise.all([
-    prisma.listing.findUnique({ where: { id: listingId } }),
-    publishedIds([listingId], post.id),
-  ]);
-  if (!listing?.active || published.size > 0) return null;
+  const listing = await prisma.listing.findUnique({ where: { id: listingId } });
+  if (!listing?.active || (await alreadyPublished([listing], post.id)).size > 0) return null;
   const region = areaOf(listing) ?? (post.region as Region);
   const { count } = await prisma.instagramPost.updateMany({
     where: { id: post.id, status: { in: OPEN } },
@@ -534,9 +531,11 @@ export async function reroll(post: InstagramPost): Promise<InstagramPost | null>
     (c) => !skipIds.has(c.listing.id) && !skipHouses.has(addressKey(c.listing)),
   );
   // Går inlägget inte ut av sig självt får även ett område som vilar stå först.
-  const [options] = spread(ranked(fresh, { shuffle: true, demote: current.map(areaKey) }), 1, OPTIONS_PER_POST, [], {
-    restingFirst: post.manual,
-  });
+  const [options] = await withoutRepeats(
+    ranked(fresh, { shuffle: true, demote: current.map(areaKey) }),
+    (l) => spread(l, 1, OPTIONS_PER_POST, [], { restingFirst: post.manual }),
+    (r) => r.flat(),
+  );
   if (options.length === 0) return null;
   const [first] = options;
   const { count } = await prisma.instagramPost.updateMany({
@@ -577,7 +576,11 @@ export async function proposeManual(choice: { market?: Market; listingId?: strin
     return chosen ? createPost([chosen], { market: chosen.listing.market as Market, manual: true }) : null;
   }
   if (!choice.market) return null;
-  const [options] = spread(await candidates(new Date(), { market: choice.market }), 1, OPTIONS_PER_POST, [], { restingFirst: true });
+  const [options] = await withoutRepeats(
+    await candidates(new Date(), { market: choice.market }),
+    (l) => spread(l, 1, OPTIONS_PER_POST, [], { restingFirst: true }),
+    (r) => r.flat(),
+  );
   return options.length ? createPost(options, { market: choice.market, manual: true }) : null;
 }
 
@@ -595,7 +598,7 @@ export async function eligibleCandidate(listingId: string): Promise<Candidate | 
 // Publicering
 // ---------------------------------------------------------------------------
 
-const ALREADY_PUBLISHED = "Den här lägenheten, eller en annan i samma hus, är redan publicerad på Instagram. Välj en annan.";
+const ALREADY_PUBLISHED = "Den här lägenheten, eller en likadan med samma hus eller foton, är redan publicerad på Instagram. Välj en annan.";
 
 /**
  * Publicerar inlägget, med texten som den står efter eventuella ändringar.
@@ -604,12 +607,9 @@ const ALREADY_PUBLISHED = "Den här lägenheten, eller en annan i samma hus, är
  * två gånger.
  */
 export async function publishPost(post: InstagramPost, caption: string) {
-  const [listing, published] = await Promise.all([
-    prisma.listing.findUnique({ where: { id: post.listingId }, select: { active: true } }),
-    publishedIds([post.listingId], post.id),
-  ]);
+  const listing = await prisma.listing.findUnique({ where: { id: post.listingId } });
   if (!listing?.active) throw new Error("Annonsen är borttagen hos förmedlingen. Välj en annan lägenhet.");
-  if (published.size > 0) throw new Error(ALREADY_PUBLISHED);
+  if ((await alreadyPublished([listing], post.id)).size > 0) throw new Error(ALREADY_PUBLISHED);
 
   // En plats som misslyckats kan ändå ha gått ut (Meta svarar ibland fel trots
   // att inlägget publicerats). Då ska "Försök igen" inte ge en dubblett.
@@ -626,7 +626,7 @@ export async function publishPost(post: InstagramPost, caption: string) {
 
   // Ett annat inlägg med samma lägenhet kan ha börjat publiceras mellan kollen
   // ovan och nu. Hellre att båda backar än att den läggs ut dubbelt.
-  if ((await publishedIds([post.listingId], post.id)).size > 0) {
+  if ((await alreadyPublished([listing], post.id)).size > 0) {
     await prisma.instagramPost.update({ where: { id: post.id }, data: { status: post.status } });
     throw new Error(ALREADY_PUBLISHED);
   }

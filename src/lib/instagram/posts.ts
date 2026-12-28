@@ -258,7 +258,7 @@ async function sendPlanMail(planned: Planned[], empty: Slot[], now: Date, { rene
       const when = post.slotAt && post.slotAt.getTime() > now.getTime() ? slotWhen(post.slotAt, now) : "strax";
       const heading = held ? `Väntar på ditt beslut – ${when}` : `Publiceras ${when}`;
       const note = held
-        ? `<p style="margin:0 0 8px;font-size:13px;color:#b45309;line-height:1.45">Publiceras inte av sig självt. Alla lägenheter som klarar reglerna ligger i områden som visats senaste veckan, så du får avgöra. Gör du ingenting hoppas platsen över.</p>`
+        ? `<p style="margin:0 0 8px;font-size:13px;color:#b45309;line-height:1.45">Publiceras inte av sig självt. Alla lägenheter som klarar reglerna ligger i områden som visats de senaste dagarna, så du får avgöra. Gör du ingenting hoppas platsen över.</p>`
         : "";
       return `<div style="background:#fff;border-radius:16px;padding:24px;margin:0 0 16px;box-shadow:0 1px 3px rgba(15,23,42,.08)">
   <p style="margin:0 0 4px;font-size:13px;color:#64748b">${escapeHtml(MARKET_LABEL[post.market as Market] ?? post.market ?? "")}</p>
@@ -503,8 +503,9 @@ export async function choose(post: InstagramPost, listingId: string): Promise<In
 
 /**
  * Fem nya alternativ i stället för de nuvarande, och det första väljs. Urvalet
- * slumpas inom varje nivå men går fortfarande från innerstaden och utåt, så att
- * ett nytt försök ger något annat men inte sämre beläget.
+ * slumpas inom varje nivå men går fortfarande från innerstaden och utåt. De
+ * nuvarande områdena kommer sist av det som ligger nära, men uteslöts de helt blev
+ * varje nytt försök sämre beläget än det förra.
  */
 export async function reroll(post: InstagramPost): Promise<InstagramPost | null> {
   if (!OPEN.includes(post.status)) return null;
@@ -518,8 +519,10 @@ export async function reroll(post: InstagramPost): Promise<InstagramPost | null>
   const fresh = (await candidates(new Date(), { market, ignorePostId: post.id })).filter(
     (c) => !skipIds.has(c.listing.id) && !skipHouses.has(addressKey(c.listing)),
   );
-  // Något annat ska det bli: inte heller de nuvarande alternativens områden.
-  const [options] = spread(ranked(fresh, { shuffle: true }), 1, OPTIONS_PER_POST, current.map(areaKey));
+  // Går inlägget inte ut av sig självt får även ett område som vilar stå först.
+  const [options] = spread(ranked(fresh, { shuffle: true, demote: current.map(areaKey) }), 1, OPTIONS_PER_POST, [], {
+    restingFirst: post.manual,
+  });
   if (options.length === 0) return null;
   const [first] = options;
   const { count } = await prisma.instagramPost.updateMany({
@@ -560,7 +563,7 @@ export async function proposeManual(choice: { market?: Market; listingId?: strin
     return chosen ? createPost([chosen], { market: chosen.listing.market as Market, manual: true }) : null;
   }
   if (!choice.market) return null;
-  const [options] = spread(await candidates(new Date(), { market: choice.market }), 1, OPTIONS_PER_POST);
+  const [options] = spread(await candidates(new Date(), { market: choice.market }), 1, OPTIONS_PER_POST, [], { restingFirst: true });
   return options.length ? createPost(options, { market: choice.market, manual: true }) : null;
 }
 

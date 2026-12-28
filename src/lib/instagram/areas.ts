@@ -299,10 +299,19 @@ export const ALLOWED_KOMMUNER = Object.keys(RULES);
  * - 2 närförort (Bromma, söderort närmast stan, de närmaste kranskommunerna)
  * - 3 längre ut
  * - 4 kranskommuner längre bort
- * - 5 allt annat som får visas
+ * - 5 långt ut: allt annat som får visas, och i Stockholms län allt som ligger mer
+ *   än `STOCKHOLM_FAR_KM` från city (Södertälje, Märsta, Stavsnäs …)
  */
 export const TIER_COUNT = 6;
-const OUTSIDE_TIER = TIER_COUNT - 1;
+/** Långt ut. Visas bara när inget närmare finns, se `ranked()` i `select.ts`. */
+export const OUTSIDE_TIER = TIER_COUNT - 1;
+
+/**
+ * Kommunen räcker inte för att avgöra avståndet: Gustavsberg och Stavsnäs ligger
+ * båda i Värmdö, men det ena är 20 km från city och det andra 40.
+ */
+const STOCKHOLM_CITY = { lat: 59.3326, lng: 18.0649 };
+const STOCKHOLM_FAR_KM = 25;
 
 interface TierRule {
   /** Nivå för stadsdelar som inte står i `districts`, och för hela kommunen. */
@@ -351,8 +360,8 @@ const TIERS: Record<string, TierRule> = {
   Järfälla: { base: 3 },
   Botkyrka: { base: 4 },
   Haninge: { base: 4 },
-  Sigtuna: { base: 4 },
-  Södertälje: { base: 4 },
+  Sigtuna: { base: OUTSIDE_TIER },
+  Södertälje: { base: OUTSIDE_TIER },
   "Upplands Väsby": { base: 4 },
   "Upplands-Bro": { base: 4 },
   Salem: { base: 4 },
@@ -408,9 +417,17 @@ const TIERS: Record<string, TierRule> = {
 const TIERS_BY_NORM = new Map(Object.entries(TIERS).map(([k, v]) => [norm(k), v]));
 
 /** Hur centralt annonsen ligger, 0 = innerstaden. Annonser som inte får visas alls har ingen nivå här. */
-export function tierOf(l: { kommun: string; stadsdel: string }): number {
+export function tierOf(l: { kommun: string; stadsdel: string; lat?: number | null; lng?: number | null }): number {
   const rule = TIERS_BY_NORM.get(norm(l.kommun).replace(/ (kommun|stad)$/, ""));
   if (!rule) return OUTSIDE_TIER;
+  if (
+    ruleFor(l.kommun)?.region === "stockholm" &&
+    l.lat != null &&
+    l.lng != null &&
+    metersBetween(STOCKHOLM_CITY.lat, STOCKHOLM_CITY.lng, l.lat, l.lng) > STOCKHOLM_FAR_KM * 1000
+  ) {
+    return OUTSIDE_TIER;
+  }
   const district = norm(l.stadsdel ?? "");
   if (district && rule.districts) {
     const hit = rule.districts.findIndex((names) => names.some((n) => startsWithName(district, n)));

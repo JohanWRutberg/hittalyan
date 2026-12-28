@@ -729,7 +729,8 @@ Koden ligger i `src/lib/instagram/`.
 - **Innerstaden först** (`tierOf()` i `areas.ts`). Varje kommun har nivåer från 0
   (Vasastaden, Östermalm, Södermalm, Kungsholmen, Gamla stan …) och utåt (Essingeöarna,
   Hammarbyhöjden, Johanneshov; sedan Bromma och söderort; sedan kranskommunerna). Samma
-  sak i Göteborg, Uppsala och Malmö. Nivån går före allt utom vilan (se Spridning): en
+  sak i Göteborg, Uppsala och Malmö. I Stockholms län är allt mer än 25 km från city
+  (`STOCKHOLM_FAR_KM`: Södertälje, Märsta, Stavsnäs) sista nivån, oavsett kommun: en
   innerstadslägenhet med fyra bilder visas före en förortslägenhet med nio. Inom en
   nivå avgör bilder, balkong och storlek (`scoreOf()`), och "Föreslå nya" slumpar inom
   nivån i stället.
@@ -737,16 +738,20 @@ Koden ligger i `src/lib/instagram/`.
   innerstaden och närmaste ringen (nivå 0–1, ägarens beslut 23 dec 2026: med fyra
   bilder som krav klarade ingen innerstadslägenhet urvalet) – äldre än
   `PUBLIC_DELAY_HOURS` (annars hade inlägget gått runt fördröjningen för utloggade)
-  och minst två dagar kvar att söka. **En annons publiceras aldrig två gånger**: den
+  och minst två dagar kvar att söka – på nivå 0–2 räcker det att sista dagen är i morgon,
+  eftersom annonserna där ofta ligger ute bara tre till fem dagar. **En annons publiceras aldrig två gånger**: den
   föreslås inte igen, och `publishPost()` vägrar om den redan är publicerad. Samma hus
   visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
   adress. Alternativ i ett inlägg som väntar är upptagna.
 - **Spridning** (`rest` och `spread()` i `select.ts`). Ett område (kommun +
-  stadsdel) vilar i `AREA_REST_DAYS` (7) dagar efter att det publicerats eller medan
+  stadsdel) vilar i `AREA_REST_DAYS` (4) dagar efter att det publicerats eller medan
   ett inlägg därifrån står på tur – nybyggen läggs ut på många adresser, och Väsjön
   kom tillbaka som förslag 1 tre dagar efter att Väsjön publicerats. Ett alternativ
   som inte valdes vilar i `PROPOSAL_REST_DAYS` (3) dagar, annars toppar samma
-  lägenhet varje morgon. Vilan går före innerstadsnivån i sorteringen. Ett område
+  lägenhet varje morgon. **Läget går före vilan** (`ranked()`): först det som ligger nära
+  och är fritt, sedan nära men vilande, sist det som ligger långt ut. Det var tvärtom till
+  28 dec 2026, och då blev det Södertälje och Sigtuna varje dag. "Föreslå nya" lägger de
+  nuvarande områdena sist bland de nära, men utesluter dem inte. Ett område
   står högst en gång per dag och kö, både inom ett inlägg och mellan dagens
   platser. Ett nyligen publicerat område blir **aldrig alternativ 1** i en plats som
   går ut av sig själv. Finns bara vilande områden **hålls** platsen i stället

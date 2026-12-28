@@ -51,7 +51,7 @@ export default async function InstagramReviewPage({ params, searchParams }: Page
   const autoNote = scheduled
     ? `Publiceras automatiskt ${slotWhen(post.slotAt!)} om du inte gör något.`
     : open && post.manual && post.slotAt
-      ? "Publiceras inte av sig själv: alla lägenheter som klarar reglerna ligger i områden som visats senaste veckan. Klicka Publicera nu om du vill ha någon av dem ändå – annars hoppas platsen över."
+      ? "Publiceras inte av sig själv: alla lägenheter som klarar reglerna ligger i områden som visats de senaste dagarna. Klicka Publicera nu om du vill ha någon av dem ändå – annars hoppas platsen över."
       : open && post.manual
         ? "Framtaget för hand – publiceras bara när du klickar Publicera nu."
         : undefined;

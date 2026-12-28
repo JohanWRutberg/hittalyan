@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { DAY_MS } from "@/lib/format";
 import { PUBLIC_DELAY_HOURS } from "@/lib/listing-page";
 import type { Market } from "@/lib/markets";
-import { ALLOWED_KOMMUNER, areaOf, tierOf, type Region } from "./areas";
+import { ALLOWED_KOMMUNER, OUTSIDE_TIER, areaOf, tierOf, type Region } from "./areas";
 
 /**
  * Instagram tar högst tio bilder i en karusell. Två av dem är våra: första fotot
@@ -22,6 +22,12 @@ const CENTRAL_TIER = 1;
 const minPhotos = (tier: number) => (tier <= CENTRAL_TIER ? MIN_PHOTOS_CENTRAL : MIN_PHOTOS);
 /** Annonsen ska gå att söka ett tag till när inlägget syns. */
 const MIN_DAYS_LEFT = 2;
+/**
+ * Till och med närförort (nivå 0–2) räcker det att sista dagen är i morgon.
+ * Annonserna där ligger ofta ute bara tre till fem dagar, och med ett dygns
+ * fördröjning och två dagar kvar hann de knappt bli valbara.
+ */
+const SHORT_NOTICE_TIER = 2;
 /** Äldre annonser än så är oftast redan bortvalda av alla som letar. */
 const MAX_AGE_DAYS = 14;
 /**
@@ -29,8 +35,12 @@ const MAX_AGE_DAYS = 14;
  * nybygge som många annonser på olika adresser, så att bara stoppa samma hus
  * räckte inte: Väsjön kom tillbaka som förslag 1 tre dagar efter att Väsjön
  * publicerats, och Stavsnäs stod som alternativ samma dag som det gick ut.
+ *
+ * Fyra dagar, inte sju: Stockholm får två inlägg om dagen och har ett tiotal
+ * områden nära stan med bilder. Med en vecka tog de slut, och resten blev
+ * Södertälje och Sigtuna. Samma hus visas ändå aldrig två gånger.
  */
-export const AREA_REST_DAYS = 7;
+export const AREA_REST_DAYS = 4;
 /**
  * Ett alternativ som inte valdes vilar så här länge. Annars kommer samma
  * lägenhet tillbaka som förslag 1 varje morgon, så länge den har bäst poäng.
@@ -44,10 +54,10 @@ export interface Candidate {
   /** Hur centralt lägenheten ligger, 0 = innerstaden (`tierOf()`). */
   tier: number;
   /**
-   * Vila, sorteras före allt annat: 0 = fri, 1 = föreslogs nyligen utan att
+   * Vila: 0 = fri, 1 = föreslogs nyligen utan att
    * väljas, 2 = området är nyligen publicerat eller står på tur i ett annat
-   * inlägg. Kandidater som vilar stryks inte – en kö med litet utbud ska ändå
-   * få förslag – men de kommer sist.
+   * inlägg. Kandidater som vilar stryks inte, men 2 blir aldrig alternativ 1 i
+   * ett inlägg som går ut av sig självt. Ordningen avgörs i `ranked()`.
    */
   rest: number;
   /**
@@ -117,12 +127,13 @@ const UPCOMING = ["pending", "publishing"];
  * - Äldre än `PUBLIC_DELAY_HOURS`, så att den som klickar sig fram utan konto
  *   faktiskt ser annonsen på sajten. Ett yngre inlägg hade gått runt
  *   fördröjningen för utloggade.
- * - Minst två dagar kvar att söka, för de köer som har en sista dag.
+ * - Minst två dagar kvar att söka, för de köer som har en sista dag. Nära stan
+ *   räcker det att sista dagen är i morgon.
  * - **Aldrig en annons som redan publicerats**, och aldrig ett hus som redan
  *   visats – förmedlingarna lägger ofta ut tio likadana lägenheter i samma hus.
  * - Inte heller en annons eller ett hus som redan är alternativ i ett annat
  *   inlägg som väntar, så att två platser samma dag aldrig visar samma sak.
- * - Sist kommer det som vilar (`rest`): ett område som publicerats senaste
+ * - Vilan märks ut (`rest`): ett område som publicerats senaste
  *   `AREA_REST_DAYS` dagarna eller står på tur, och alternativ som föreslogs
  *   senaste `PROPOSAL_REST_DAYS` dagarna utan att väljas.
  *
@@ -147,7 +158,7 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
         hyra: { not: null },
         antalRum: { gte: 1 },
         firstSeenAt: { lte: new Date(t - PUBLIC_DELAY_HOURS * 3_600_000), gte: new Date(t - MAX_AGE_DAYS * DAY_MS) },
-        OR: [{ annonseradTill: null }, { annonseradTill: { gte: new Date(t + MIN_DAYS_LEFT * DAY_MS) } }],
+        OR: [{ annonseradTill: null }, { annonseradTill: { gt: now } }],
       },
     }),
     prisma.instagramPost.findMany({ where: { status: "published" }, select: { listingId: true } }),
@@ -197,6 +208,8 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     if (usedIds.has(listing.id) || listing.images.length < MIN_PHOTOS_CENTRAL) continue;
     const tier = tierOf(listing);
     if (listing.images.length < minPhotos(tier)) continue;
+    // Sista dagen är sparad som midnatt, så "efter nu" i frågan betyder i morgon eller senare.
+    if (tier > SHORT_NOTICE_TIER && listing.annonseradTill && listing.annonseradTill.getTime() < t + MIN_DAYS_LEFT * DAY_MS) continue;
     const key = addressKey(listing);
     if (usedAddresses.has(key)) continue;
     const region = areaOf(listing);
@@ -211,15 +224,37 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
 }
 
 /**
- * Det som inte vilar först, och av det som vilar det som visades längst sedan.
- * Sedan mest centrala. Inom en nivå de bästa först,
- * eller i slumpad ordning med `shuffle` – för "Föreslå nya", som ska ge något
- * annat än förra gången men fortfarande gå från innerstaden och utåt.
+ * Rangordningen, närmast stan först:
+ *
+ * 1. Nära (nivå 0–4) och inte nyligen publicerat, mest centrala först. Inom en
+ *    nivå det som inte föreslagits nyligen, sedan de bästa.
+ * 2. Nära men i ett område som vilar, längst sedan visat först.
+ * 3. Långt ut (`OUTSIDE_TIER`), i samma ordning.
+ *
+ * Läget går alltså före vilan. Förut var det tvärtom, och då kom Södertälje och
+ * Sigtuna före Täby och Barkarby så fort de senare visats eller bara föreslagits.
+ *
+ * Med `shuffle` slumpas ordningen inom en nivå – för "Föreslå nya", som ska ge
+ * något annat än förra gången. Områdena i `demote` kommer sist av det som ligger
+ * nära, men fortfarande före det som ligger långt ut.
  */
-export function ranked(list: Candidate[], { shuffle = false, random = Math.random } = {}): Candidate[] {
+export function ranked(
+  list: Candidate[],
+  { shuffle = false, random = Math.random, demote = [] as Iterable<string> } = {},
+): Candidate[] {
   const jitter = new Map(list.map((c) => [c, shuffle ? random() : 0]));
+  const demoted = new Set(demote);
+  const far = (c: Candidate) => Number(c.tier >= OUTSIDE_TIER);
+  const late = (c: Candidate) => Number(demoted.has(areaKey(c.listing)));
+  const resting = (c: Candidate) => Number(c.rest === 2);
   return [...list].sort(
-    (a, b) => a.rest - b.rest || a.shownAt - b.shownAt || a.tier - b.tier || (shuffle ? jitter.get(a)! - jitter.get(b)! : b.score - a.score),
+    (a, b) =>
+      far(a) - far(b) ||
+      late(a) - late(b) ||
+      resting(a) - resting(b) ||
+      a.shownAt - b.shownAt ||
+      a.tier - b.tier ||
+      (shuffle ? jitter.get(a)! - jitter.get(b)! : a.rest - b.rest || b.score - a.score),
   );
 }
 
@@ -227,13 +262,14 @@ export function ranked(list: Candidate[], { shuffle = false, random = Math.rando
  * Fördelar en rangordnad lista på `slots` inlägg med högst `perSlot`
  * alternativ var, **ett område högst en gång** – inom ett inlägg och mellan
  * dem. Platserna turas om i rangordning, så att båda får bra alternativ.
- * Områden i `takenAreas` hoppas över helt. Hellre färre alternativ än fem från
- * samma nybygge: "Föreslå nya" finns om det blir för tunt.
+ * Hellre färre alternativ än fem från samma nybygge. Områden i `takenAreas`
+ * hoppas över helt.
  *
- * Ett nyligen publicerat område (`rest` 2) blir aldrig alternativ 1, eftersom
- * alternativ 1 publiceras av sig självt. Det får stå längre ned och väljas
- * medvetet. Finns inget annat blir platsen tom – utom med `restingFirst`, för
- * ett inlägg som inte publiceras av sig självt (se `planToday()`).
+ * Alternativ 1 delas ut först, eftersom det publiceras av sig självt: ett nyligen
+ * publicerat område (`rest` 2) får aldrig stå där. Resten fylls på i rangordning,
+ * också med områden som vilar. Finns inget alternativ 1 blir platsen tom – utom
+ * med `restingFirst`, för ett inlägg som inte publiceras av sig självt (se
+ * `planToday()`).
  */
 export function spread(
   list: Candidate[],
@@ -244,16 +280,20 @@ export function spread(
 ): Candidate[][] {
   const out: Candidate[][] = Array.from({ length: slots }, () => []);
   const taken = new Set(takenAreas);
-  for (const c of list) {
-    if (out.every((s) => s.length >= perSlot)) break;
-    const area = areaKey(c.listing);
-    if (taken.has(area)) continue;
-    const open = out.filter((s) => s.length < perSlot && (restingFirst || c.rest < 2 || s.length > 0));
-    if (open.length === 0) continue;
-    // Den plats som har minst, och den tidigaste vid lika: 0, 1, 0, 1 …
-    const slot = open.reduce((best, cur) => (cur.length < best.length ? cur : best));
+  const place = (slot: Candidate[], c: Candidate) => {
     slot.push(c);
-    taken.add(area);
+    taken.add(areaKey(c.listing));
+  };
+  for (const slot of out) {
+    const first = list.find((c) => (restingFirst || c.rest < 2) && !taken.has(areaKey(c.listing)));
+    if (first) place(slot, first);
+  }
+  for (const c of list) {
+    const open = out.filter((s) => s.length > 0 && s.length < perSlot);
+    if (open.length === 0) break;
+    if (taken.has(areaKey(c.listing))) continue;
+    // Den plats som har minst, och den tidigaste vid lika: 0, 1, 0, 1 …
+    place(open.reduce((best, cur) => (cur.length < best.length ? cur : best)), c);
   }
   return out;
 }

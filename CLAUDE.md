@@ -740,7 +740,10 @@ Koden ligger i `src/lib/instagram/`.
   `PUBLIC_DELAY_HOURS` (annars hade inlägget gått runt fördröjningen för utloggade)
   och minst två dagar kvar att söka – på nivå 0–2 räcker det att sista dagen är i morgon,
   eftersom annonserna där ofta ligger ute bara tre till fem dagar. **En annons publiceras aldrig två gånger**: den
-  föreslås inte igen, och `publishPost()` vägrar om den redan är publicerad. Samma hus
+  föreslås inte igen, och `publishPost()` vägrar om den, eller en annan lägenhet i samma
+  hus, redan är publicerad. **Den föreslås inte heller två gånger**, vald eller inte: det
+  som bytts ut med "Föreslå nya" sparas i `InstagramPost.seen`, och likadana lägenheter
+  (samma hus och rum) räknas som samma. Samma hus
   visas inte heller igen – förmedlingarna lägger ofta ut tio likadana lägenheter på en
   adress. Alternativ i ett inlägg som väntar är upptagna.
 - **Spridning** (`rest` och `spread()` i `select.ts`). Ett område (kommun +

@@ -334,12 +334,15 @@ model InstagramPost {
   id          String    @id @default(cuid())
   /// Den valda annonsen, alltså den som publiceras. Ingen relation: annonser
   /// städas bort efter 90 dagar, men vad som redan postats ska vi minnas, så att
-  /// samma lägenhet aldrig publiceras igen. Inte unik: en annons som föreslagits
-  /// men inte valts får komma tillbaka som förslag en annan dag.
+  /// samma lägenhet aldrig publiceras igen. Inte unik: ett förslag på en bestämd
+  /// annons får göras även om den redan står som alternativ i ett annat inlägg.
   listingId   String
   /// Alternativen ägaren får välja mellan, bäst först. Väljer hen inget
   /// publiceras det första. `listingId` är alltid ett av dem.
   options     String[]  @default([])
+  /// Alternativ som visats här men bytts ut med "Föreslå nya". De föreslås
+  /// aldrig igen, varken i det här inlägget eller i något annat.
+  seen        String[]  @default([])
   /// Kön inlägget hör till: stockholm | vast | syd | uppsala | homeq. Styr
   /// schemat och bannern på första bilden.
   market      String?

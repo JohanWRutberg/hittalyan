@@ -105,7 +105,7 @@ export interface CandidateOptions {
    */
   ignorePostId?: string | string[];
   /**
-   * Räkna inte andra öppna inläggs alternativ som upptagna. För ett förslag
+   * Ta även med annonser som redan föreslagits, och räkna inte andra öppna inläggs alternativ som upptagna. För ett förslag
    * på en bestämd annons: att den står som alternativ någon annanstans hindrar
    * inte, och dubbelpublicering stoppas ändå i `publishPost()`.
    */
@@ -133,6 +133,9 @@ const UPCOMING = ["pending", "publishing"];
  *   visats – förmedlingarna lägger ofta ut tio likadana lägenheter i samma hus.
  * - Inte heller en annons eller ett hus som redan är alternativ i ett annat
  *   inlägg som väntar, så att två platser samma dag aldrig visar samma sak.
+ * - **Aldrig en annons som redan föreslagits**, i något inlägg, vald eller inte
+ *   (`options` och `seen`). Inte heller en likadan i samma hus: tio treor med
+ *   samma foton ser ut som samma annons.
  * - Vilan märks ut (`rest`): ett område som publicerats senaste
  *   `AREA_REST_DAYS` dagarna eller står på tur, och alternativ som föreslogs
  *   senaste `PROPOSAL_REST_DAYS` dagarna utan att väljas.
@@ -145,7 +148,7 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
   const t = now.getTime();
   const ignored = [ignorePostId ?? []].flat();
   const notIgnored = ignored.length ? { id: { notIn: ignored } } : {};
-  const [rows, published, open, recent] = await Promise.all([
+  const [rows, published, open, recent, shown] = await Promise.all([
     prisma.listing.findMany({
       where: {
         active: true,
@@ -179,15 +182,24 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
       },
       select: { listingId: true, options: true, status: true, createdAt: true, publishedAt: true, slotAt: true },
     }),
+    // Också inläggen i `ignorePostId`: det är just deras förslag som ska bytas ut.
+    // Äldre inlägg än så kan bara ha visat annonser som ändå är för gamla.
+    includeOpen
+      ? Promise.resolve([])
+      : prisma.instagramPost.findMany({
+          where: { createdAt: { gte: new Date(t - 2 * MAX_AGE_DAYS * DAY_MS) } },
+          select: { listingId: true, options: true, seen: true },
+        }),
   ]);
   const usedIds = new Set([...published.map((p) => p.listingId), ...open.flatMap((p) => [p.listingId, ...p.options])]);
   // Det som publicerats eller står på tur låser sitt område. Det som föreslogs
   // nyligen vilar – också alternativen i ett inlägg som publicerades.
   const resting = recent.filter((p) => p.status === "published" || UPCOMING.includes(p.status));
   const proposed = recent.filter((p) => p.createdAt.getTime() >= t - PROPOSAL_REST_DAYS * DAY_MS).flatMap((p) => [p.listingId, ...p.options]);
+  const shownIds = new Set(shown.flatMap((p) => [p.listingId, ...p.options, ...p.seen]));
   const known = await prisma.listing.findMany({
-    where: { id: { in: [...new Set([...usedIds, ...resting.map((p) => p.listingId), ...proposed])] } },
-    select: { id: true, kommun: true, gatuadress: true, stadsdel: true },
+    where: { id: { in: [...new Set([...usedIds, ...resting.map((p) => p.listingId), ...proposed, ...shownIds])] } },
+    select: { id: true, kommun: true, gatuadress: true, stadsdel: true, antalRum: true },
   });
   const byId = new Map(known.map((l) => [l.id, l]));
   const pick = (ids: Iterable<string>) => [...ids].flatMap((id) => byId.get(id) ?? []);
@@ -203,8 +215,10 @@ export async function candidates(now = new Date(), opts: CandidateOptions = {}):
     restingAreas.set(area, Math.max(at, restingAreas.get(area) ?? 0));
   }
   const proposedHouses = new Set(pick(proposed).map(addressKey));
+  const shownTwins = new Set(pick(shownIds).map(twinKey));
   const best = new Map<string, Candidate>();
   for (const listing of rows) {
+    if (shownIds.has(listing.id) || shownTwins.has(twinKey(listing))) continue;
     if (usedIds.has(listing.id) || listing.images.length < MIN_PHOTOS_CENTRAL) continue;
     const tier = tierOf(listing);
     if (listing.images.length < minPhotos(tier)) continue;
@@ -301,3 +315,6 @@ export function spread(
 /** Samma hus: samma gatuadress i samma kommun, oavsett trappuppgång. */
 export const addressKey = (l: { kommun: string; gatuadress: string }) =>
   `${l.kommun}|${l.gatuadress.toLocaleLowerCase("sv").replace(/\s+/g, " ").replace(/\s*[a-z]$/, "").trim()}`;
+
+/** Likadana lägenheter: samma hus och lika många rum. De har oftast samma foton. */
+const twinKey = (l: { kommun: string; gatuadress: string; antalRum: number | null }) => `${addressKey(l)}|${l.antalRum ?? ""}`;

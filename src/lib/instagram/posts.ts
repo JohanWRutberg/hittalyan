@@ -69,6 +69,9 @@ function contentOf(listing: Listing, region: Region) {
   return { listingId: listing.id, region, caption: captionOf(listing, region), images: listing.images.slice(0, MAX_PHOTOS) };
 }
 
+/** Det som visas i inlägget nu, för `seen` när det byts ut. */
+const shownIn = (p: InstagramPost) => [...new Set([p.listingId, ...p.options])];
+
 async function createPost(options: Candidate[], extra: { market: Market; slotAt?: Date; manual: boolean }): Promise<InstagramPost> {
   const [first] = options;
   return prisma.instagramPost.create({
@@ -211,7 +214,7 @@ export async function replanToday(now = new Date()) {
       const [first] = options;
       const { count } = await prisma.instagramPost.updateMany({
         where: { id: post.id, status: "pending" },
-        data: { ...contentOf(first.listing, first.region), options: options.map((c) => c.listing.id), manual: hold, error: null },
+        data: { ...contentOf(first.listing, first.region), options: options.map((c) => c.listing.id), manual: hold, error: null, seen: { push: shownIn(post) } },
       });
       const fresh = count > 0 ? await prisma.instagramPost.findUnique({ where: { id: post.id } }) : null;
       if (fresh) planned.push({ post: fresh, options, held: hold });
@@ -469,13 +472,24 @@ async function withPublishableChoice(post: InstagramPost): Promise<InstagramPost
   return next ? choose(post, next.id) : null;
 }
 
-/** Vilka av annonserna som redan publicerats, i något annat inlägg än `except`. */
-async function publishedIds(ids: string[], except?: string): Promise<Set<string>> {
-  const rows = await prisma.instagramPost.findMany({
-    where: { listingId: { in: ids }, status: { in: ["published", "publishing"] }, ...(except ? { id: { not: except } } : {}) },
+/**
+ * Vilka av annonserna som redan publicerats, i något annat inlägg än `except`.
+ * Räknar även huset: samma lägenhet kan komma tillbaka som en ny annons med ett
+ * nytt id, och två dörrar i samma hus har oftast samma foton.
+ */
+async function publishedIds(ids: string[], except: string): Promise<Set<string>> {
+  const posts = await prisma.instagramPost.findMany({
+    where: { status: { in: ["published", "publishing"] }, id: { not: except } },
     select: { listingId: true },
   });
-  return new Set(rows.map((r) => r.listingId));
+  const out = new Set(posts.map((p) => p.listingId));
+  const listings = await prisma.listing.findMany({
+    where: { id: { in: [...out, ...ids] } },
+    select: { id: true, kommun: true, gatuadress: true },
+  });
+  const houses = new Set(listings.filter((l) => out.has(l.id)).map(addressKey));
+  const taken = new Set(listings.filter((l) => houses.has(addressKey(l))).map((l) => l.id));
+  return new Set(ids.filter((id) => out.has(id) || taken.has(id)));
 }
 
 // ---------------------------------------------------------------------------
@@ -527,7 +541,7 @@ export async function reroll(post: InstagramPost): Promise<InstagramPost | null>
   const [first] = options;
   const { count } = await prisma.instagramPost.updateMany({
     where: { id: post.id, status: { in: OPEN } },
-    data: { ...contentOf(first.listing, first.region), options: options.map((c) => c.listing.id), error: null },
+    data: { ...contentOf(first.listing, first.region), options: options.map((c) => c.listing.id), error: null, seen: { push: shownIn(post) } },
   });
   return count > 0 ? prisma.instagramPost.findUnique({ where: { id: post.id } }) : null;
 }
@@ -581,10 +595,13 @@ export async function eligibleCandidate(listingId: string): Promise<Candidate | 
 // Publicering
 // ---------------------------------------------------------------------------
 
+const ALREADY_PUBLISHED = "Den här lägenheten, eller en annan i samma hus, är redan publicerad på Instagram. Välj en annan.";
+
 /**
  * Publicerar inlägget, med texten som den står efter eventuella ändringar.
  * Statusen sätts till `publishing` först och bara om den var väntande, så att
- * ett dubbelklick inte ger två inlägg. En annons publiceras aldrig två gånger.
+ * ett dubbelklick inte ger två inlägg. En annons, eller ett hus, publiceras aldrig
+ * två gånger.
  */
 export async function publishPost(post: InstagramPost, caption: string) {
   const [listing, published] = await Promise.all([
@@ -592,7 +609,7 @@ export async function publishPost(post: InstagramPost, caption: string) {
     publishedIds([post.listingId], post.id),
   ]);
   if (!listing?.active) throw new Error("Annonsen är borttagen hos förmedlingen. Välj en annan lägenhet.");
-  if (published.size > 0) throw new Error("Den här lägenheten är redan publicerad på Instagram. Välj en annan.");
+  if (published.size > 0) throw new Error(ALREADY_PUBLISHED);
 
   // En plats som misslyckats kan ändå ha gått ut (Meta svarar ibland fel trots
   // att inlägget publicerats). Då ska "Försök igen" inte ge en dubblett.
@@ -606,6 +623,13 @@ export async function publishPost(post: InstagramPost, caption: string) {
     data: { status: "publishing", caption, error: null },
   });
   if (count === 0) throw new Error("Förslaget är redan publicerat eller bortvalt.");
+
+  // Ett annat inlägg med samma lägenhet kan ha börjat publiceras mellan kollen
+  // ovan och nu. Hellre att båda backar än att den läggs ut dubbelt.
+  if ((await publishedIds([post.listingId], post.id)).size > 0) {
+    await prisma.instagramPost.update({ where: { id: post.id }, data: { status: post.status } });
+    throw new Error(ALREADY_PUBLISHED);
+  }
 
   try {
     // Första fotot bär köns banderoll och slutbilden står sist – de måste med.
